@@ -464,6 +464,14 @@
     num.textContent = fmt(entry.size);
     built.node.append(num);
 
+    if (entry.mode != null && (entry.mode & 0o777) && (entry.mode & 0o777) !== 0o644) {
+      var mode = document.createElement("span");
+      mode.className = "note";
+      mode.textContent = (entry.mode & 0o777).toString(8);
+      mode.setAttribute("title", "Unix mode " + (entry.mode & 0o777).toString(8));
+      built.node.append(mode);
+    }
+
     if (entry.encrypted) {
       var lock = document.createElement("span");
       lock.className = "note";
@@ -673,6 +681,7 @@
                 size: entry.size,
                 crc: entry.crc,
                 method: entry.method,
+                mode: entry.mode,
                 encrypted: entry.encrypted,
                 aes: entry.aes,
                 source: sources > 1 ? file.name : "",

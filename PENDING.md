@@ -4,7 +4,7 @@
 |---|---|
 | Repository | https://github.com/drsamonline/smlz |
 | This page, rendered | https://drsamonline.github.io/smlz/pending.html (needs Pages enabled — see B01) |
-| Version | 1.6.0 |
+| Version | 1.7.0 |
 | Owner | Dr Sohil Momin — sohilmomin2000@gmail.com |
 | Updated | 2026-11-29 |
 | Rule | A row is only in **Shipped** with a command or a commit behind it. Everything else is a claim, and claims live in the other sections. |
@@ -79,6 +79,9 @@
 | S63 | TAR names too long for ustar are written as GNU `L` members | `test-node.js`; python's `tarfile` reads the 250-character path |
 | S64 | `tools/check_licence.py` and a `Licence` workflow: the terms are stated once and agree everywhere | `python3 tools/check_licence.py` → consistent |
 | S65 | CodeQL on every push and weekly | `.github/workflows/codeql.yml` |
+| S66 | Coverage floor on the engine in CI: 88% lines, 90% functions, 80% branches (measured 90.0 / 94.1 / 84.3) | `npx c8 --check-coverage …` in the engine job |
+| S67 | Unix modes read from a ZIP's external attributes and shown when they are not 0644; TAR keeps the mode it is given | `test-node.js` "a Unix mode in a ZIP's external attributes" |
+| S68 | `--fleet`: every member's nav walked, every link in every copy checked, and each nav checked for smlz | `python3 tools/check_links.py --fleet --from-dir /tmp/navs --offline` → 7 navs, 11–12 links each |
 
 ## 2. Blocked on the owner
 
@@ -103,7 +106,6 @@
 | ID | Enhancement | Why it matters | Effort | Value | Gate |
 |---|---|---|---|---|---|
 | E01 | ZIP64 writing (current writer is 32-bit) | archives over 4 GiB or 65,535 entries cannot be produced | M | High | D05 |
-| E04 | Preserve Unix mode and external attributes | round-tripping a tar/zip tree loses permissions | S | Med | none |
 | E08 | GZIP header detail (comment, OS, XFL) in the report | cheap provenance | S | Low | none |
 | E09 | Raw vs zlib-wrapped DEFLATE as an explicit choice | the app writes zlib-wrapped and reads both | S | Low | none |
 | E11 | Detect `.hzpkg` (heavenzip) by magic and name it | one more fleet format recognised instead of "unknown" | S | Med | none |
@@ -129,9 +131,7 @@
 
 | ID | Enhancement | Why it matters | Effort | Value | Gate |
 |---|---|---|---|---|---|
-| E43 | Coverage report for `archive.js` with a floor | the engine is the risk surface | S | Med | none |
 | E46 | Post-deploy smoke test against the live URL | proves Pages serves what CI tested | S | Med | B01 |
-| E47 | Link-check over the fleet nav weekly | seven hand-maintained navs will rot | S | Med | none |
 
 ## 7. Enhancements — repo and family
 
@@ -186,3 +186,7 @@
 | 2026-11-29 | `node test-node.js` after this pass | 35 passed, 0 failed |
 | 2026-11-29 | `node browser-test.js` after this pass | 20 passed, 0 failed |
 | 2026-11-29 | `python3 tools/check_licence.py` | consistent |
+| 2026-11-29 | `node test-node.js` after this pass | 37 passed, 0 failed |
+| 2026-11-29 | `node browser-test.js` after this pass | 20 passed, 0 failed |
+| 2026-11-29 | `npx c8 --check-coverage` on `archive.js` | 90.0% lines, 94.1% functions, 84.3% branches |
+| 2026-11-29 | `python3 tools/check_links.py --fleet --from-dir` | 7 navs walked; all list smlz; a2z has no page yet |

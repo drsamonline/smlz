@@ -25,6 +25,36 @@ ATTR = re.compile(r'(?:href|src)\s*=\s*"([^"]+)"', re.IGNORECASE)
 TIMEOUT = 20
 KNOWN = ROOT / "tools" / "known-missing.txt"
 
+# The fleet nav is copied into each member's page by hand. This is the map of who
+# carries one, and where. `--fleet` walks all of them and checks every link in
+# every copy, because eight hand-maintained lists drift.
+FLEET_FILE = ROOT / "tools" / "fleet.txt"
+
+
+def fleet() -> dict[str, str]:
+    """repo -> path to its page, or "" when the member has no page yet."""
+    members = {}
+    for line in FLEET_FILE.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split()
+        if len(parts) >= 2:
+            members[parts[0]] = "" if parts[1] == "-" else parts[1]
+    return members
+RAW = "https://raw.githubusercontent.com/drsamonline/{repo}/main/{path}"
+NAV = re.compile(r"<!--\s*fleet-nav:start\s*-->(.*?)<!--\s*fleet-nav:end\s*-->", re.S)
+HREF = re.compile(r'href\s*=\s*"([^"]+)"', re.I)
+
+SAMPLE = """<html><body>
+<!-- fleet-nav:start -->
+<nav><ul>
+  <li><a href="https://drsamonline.github.io/ziptastic/">ziptastic</a></li>
+  <li><a href="https://drsamonline.github.io/smlz/">smlz</a></li>
+</ul></nav>
+<!-- fleet-nav:end -->
+</body></html>"""
+
 
 def links_of(path: Path) -> list[str]:
     if not path.exists():
@@ -93,8 +123,80 @@ def check_external(url: str) -> str | None:
     return None
 
 
+def nav_links(text: str) -> list[str] | None:
+    """Every href inside the fleet-nav block, or None when there is no block."""
+    block = NAV.search(text)
+    if not block:
+        return None
+    return HREF.findall(block.group(1))
+
+
+def fetch(url: str) -> str:
+    request = urllib.request.Request(url, headers={"User-Agent": "smlz-link-check"})
+    with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+        return response.read().decode("utf-8", "replace")
+
+
+def check_fleet(from_dir: str | None, offline: bool) -> list[str]:
+    problems: list[str] = []
+    seen: dict[str, str] = {}
+
+    members = fleet()
+    for repo, path in sorted(members.items()):
+        if not path:
+            print(f"  {repo}: no page yet — nothing to walk")
+            continue
+        if from_dir:
+            local = Path(from_dir) / f"{repo}.html"
+            if not local.exists():
+                problems.append(f"{repo}: no saved nav at {local}")
+                continue
+            text = local.read_text(encoding="utf-8", errors="replace")
+        else:
+            try:
+                text = fetch(RAW.format(repo=repo, path=path))
+            except Exception as error:                      # noqa: BLE001
+                problems.append(f"{repo}: could not fetch its page ({type(error).__name__})")
+                continue
+
+        links = nav_links(text)
+        if links is None:
+            problems.append(f"{repo}: has no fleet-nav block")
+            continue
+        if not any(link.rstrip("/").endswith("/smlz") for link in links):
+            problems.append(f"{repo}: its fleet nav does not list smlz")
+        print(f"  {repo}: {len(links)} links in its nav")
+        for link in links:
+            seen.setdefault(link, repo)
+
+    if offline:
+        return problems
+
+    known = known_missing()
+    for url, repo in sorted(seen.items()):
+        finding = check_external(url)
+        if not finding:
+            continue
+        if url in known:
+            print(f"  WARN {url} ({repo}'s nav): {known[url]}")
+        else:
+            problems.append(f"{url} (in {repo}'s nav): {finding.split(': ', 1)[-1]}")
+    print(f"  {len(seen)} distinct links across {len([r for r, p in members.items() if p])} navs")
+    return problems
+
+
 def main(argv: list[str]) -> int:
+    if "--selftest" in argv:
+        links = nav_links(SAMPLE)
+        assert links == ["https://drsamonline.github.io/ziptastic/", "https://drsamonline.github.io/smlz/"], links
+        assert nav_links("<html>no nav here</html>") is None
+        print("nav extraction: ok")
+        return 0
+
     offline = "--offline" in argv
+    from_dir = None
+    if "--from-dir" in argv:
+        from_dir = argv[argv.index("--from-dir") + 1]
     problems: list[str] = []
     external: dict[str, list[str]] = {}
     internal = 0
@@ -127,6 +229,11 @@ def main(argv: list[str]) -> int:
                 warnings.append(f"{url}: {finding.split(': ', 1)[-1]} — known: {known[url]}")
             else:
                 problems.append(finding)
+
+    if "--fleet" in argv or from_dir:
+        print("the fleet's navs")
+        problems.extend(check_fleet(from_dir, offline))
+        print()
 
     print(f"{len(PAGES)} pages, {internal} internal links, {len(external)} external")
     print("mode: " + ("offline (internal targets only)" if offline else "network"))

@@ -493,6 +493,25 @@ function textOf(bytes) {
     assert.strictEqual(textOf(await opened.entries[0].getBytes()), "a\n");
   });
 
+  await test("a Unix mode in a ZIP's external attributes is read", async () => {
+    const { MODES_ZIP } = require("./tests/fixtures.js");
+    const list = Archive.zipList(MODES_ZIP);
+    const run = list.find(e => e.name === "run.sh");
+    const plain = list.find(e => e.name === "plain.txt");
+    assert.strictEqual(run.mode & 0o777, 0o755);
+    assert.strictEqual(plain.mode & 0o777, 0o644);
+
+    const opened = await Archive.open(new Uint8Array(MODES_ZIP));
+    assert.strictEqual(opened.entries.find(e => e.path === "run.sh").mode & 0o777, 0o755);
+    assert.strictEqual(textOf(await opened.entries.find(e => e.path === "run.sh").getBytes()), "echo hi\n");
+  });
+
+  await test("a TAR keeps the mode it was given", () => {
+    const tar = Archive.tarWrite([{ name: "run.sh", data: bytesOf("#!/bin/sh\n"), mode: 0o755 }]);
+    const entries = Archive.tarRead(tar);
+    assert.strictEqual(entries[0].mode & 0o777, 0o755);
+  });
+
   await test("human sizes read the way people say them", () => {
     assert.strictEqual(Archive.human(512), "512 B");
     assert.strictEqual(Archive.human(1536), "1.5 KB");

@@ -28,6 +28,13 @@ jobs:
           node-version: "20"
       - name: Engine tests
         run: node test-node.js
+      - name: The engine keeps its coverage
+        # A floor, not a target: the engine parses hostile input, so a change that
+        # drops a tenth of it out of the tests should stop the build.
+        run: |
+          npm install --no-save c8
+          npx c8 --include=archive.js --reporter=text --check-coverage \
+            --lines 88 --functions 90 --branches 80 node test-node.js
       - name: Syntax check the page scripts
         run: |
           node --check archive.js

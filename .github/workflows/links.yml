@@ -31,3 +31,5 @@ jobs:
         run: python3 tools/check_links.py --offline
       - name: Every external link answers
         run: python3 tools/check_links.py
+      - name: Every fleet nav still lists smlz, and every link in every nav answers
+        run: python3 tools/check_links.py --fleet

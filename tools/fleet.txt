@@ -1,0 +1,11 @@
+# The CHCE fleet: one line per member, `repo path-to-its-page`.
+# A member with no page yet gets a `-`, and the link check reports it once and
+# moves on instead of failing every week.
+HCS            docs/index.html
+ziptastic      docs/index.html
+heavenzip      docs/index.html
+kosh           docs/index.html
+lexora         docs/index.html
+compfactory    docs/index.html
+smlz           index.html
+a2z            -

@@ -11,6 +11,27 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.7.0 — 2026-11-29
+
+A floor under the engine, and a check that the family still points at itself.
+
+### Added
+
+- **A coverage floor.** `c8` runs the engine suite in CI and fails below 88% of
+  lines, 90% of functions and 80% of branches. It measures 90.0 / 94.1 / 84.3
+  today, so the floor is a ratchet, not a target.
+- **Unix modes** are read from a ZIP's external attributes — a `0755` entry shows
+  its mode in the row, and a TAR keeps the mode it is written with.
+- **`--fleet`**: every member's nav is fetched, every link in every copy is
+  checked, and each nav is checked for `smlz`. `tools/fleet.txt` lists the
+  members, so adding one is a line, not a code change.
+
+### Found
+
+- `a2z` has no page yet, so the nav entry that points at it 404s. The fleet list
+  records it with a `-` and the check says "no page yet" once instead of failing
+  every week.
+
 ## 1.6.0 — 2026-11-29
 
 Two languages, two formats improved, and two more checks that keep the repository

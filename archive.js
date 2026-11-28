@@ -455,6 +455,8 @@
       var extraLen = u16(b, p + 30);
       var commentLen = u16(b, p + 32);
       var localOffset = u32(b, p + 42);
+      var madeBy = u16(b, p + 4);
+      var externalAttr = u32(b, p + 38);
       var nameBytes = b.subarray(p + 46, p + 46 + nameLen);
       var extra = b.subarray(p + 46 + nameLen, p + 46 + nameLen + extraLen);
 
@@ -480,9 +482,16 @@
           method: u16(aesExtra, 5)
         };
       }
+      /* A Unix writer puts the mode in the top half of the external attributes;
+         a DOS writer puts nothing there and sets a directory bit instead. */
+      var mode = null;
+      if ((madeBy >> 8) === 3 && externalAttr) mode = (externalAttr >>> 16) & 0xffff;
+      else if (externalAttr & 0x10) mode = 0o040755;
+
       entries.push({
         name: name,
-        dir: /\/$/.test(name),
+        dir: /\/$/.test(name) || (externalAttr & 0x10) !== 0,
+        mode: mode,
         method: method,
         flags: flags,
         dosTime: time,
@@ -890,6 +899,7 @@
             path: e.name,
             size: e.size,
             crc: e.crc,
+            mode: e.mode,
             method: e.method,
             encrypted: e.encrypted,
             aes: e.aes ? e.aes.strength : null,
@@ -910,6 +920,7 @@
           return {
             path: e.name,
             size: e.size,
+            mode: e.mode == null ? null : e.mode,
             crc: crc32(e.data),
             mtime: e.mtime,
             getBytes: function () { return Promise.resolve(e.data); }
