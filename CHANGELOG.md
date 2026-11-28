@@ -2,6 +2,34 @@
 
 Every release, what it changed, and what it cost. Newest first.
 
+## 1.4.0 — 2026-11-29
+
+Three gaps closed, and one question handed to the owner rather than guessed at.
+
+### Added
+
+- **Multi-member GZIP.** `cat a.gz b.gz` is one gzip file with two members; it now
+  reads as both, with each boundary proved by the CRC and length in the trailer
+  that ends the member before it. A `1f 8b 08` inside compressed data is not a
+  boundary, and the check that says so is a test.
+- **A size estimate before the work.** 192 KB sampled across each file, deflated
+  and scaled; text comes out near its real ratio, and an archive of PNGs is told
+  "no gain expected".
+- **Folder drag-and-drop.** A dropped directory is walked, and every file takes
+  its relative path as its name inside the archive.
+
+### Fixed
+
+- The directory walk re-entered itself when a reader called back synchronously,
+  which overflowed the stack. It now yields a microtask between batches, and the
+  browser test drives it with a synchronous mock so the guard stays tested.
+
+### Deferred, with the reason recorded
+
+- ZIP64 writing. The fleet has one ZIP writer and it is export-kit; a second one
+  here would be the divergence this repository exists to avoid. It is now
+  decision **D05** in the ledger, not an item quietly started.
+
 ## 1.3.0 — 2026-11-29
 
 Encrypted archives, a third mode, and the first measured numbers.

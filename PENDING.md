@@ -4,7 +4,7 @@
 |---|---|
 | Repository | https://github.com/drsamonline/smlz |
 | This page, rendered | https://drsamonline.github.io/smlz/pending.html (needs Pages enabled — see B01) |
-| Version | 1.3.0 |
+| Version | 1.4.0 |
 | Owner | Dr Sohil Momin — sohilmomin2000@gmail.com |
 | Updated | 2026-11-29 |
 | Rule | A row is only in **Shipped** with a command or a commit behind it. Everything else is a claim, and claims live in the other sections. |
@@ -66,6 +66,9 @@
 | S51 | `tools/bench.js` and `docs/FINDINGS.md` — measured ratio and time on a generated corpus | the table in `docs/FINDINGS.md` is written by the script |
 | S52 | Social card `docs/assets/og.png` with og:/twitter: tags on both pages | `index.html`, generator template |
 | S53 | `tests/fixtures.js` — archives from other tools, shared by both suites | `test-node.js`, `browser-test.js` both require it |
+| S54 | A gzip holding several members is read as all of them, each boundary proved by its trailer | `test-node.js` "a gzip holding several members" + the false-header case |
+| S55 | A size estimate before the work is done, from a sampled deflate | `test-node.js` "the size estimate tracks text"; `browser-test.js` "the estimate appears" |
+| S56 | Dropping a folder walks it into relative paths | `browser-test.js` "a dropped folder is walked"; the walk's own re-entrancy guard |
 
 ## 2. Blocked on the owner
 
@@ -90,16 +93,14 @@
 
 | ID | Enhancement | Why it matters | Effort | Value | Gate |
 |---|---|---|---|---|---|
-| E01 | ZIP64 writing (current writer is 32-bit) | archives over 4 GiB or 65,535 entries silently cannot be produced | M | High | none |
+| E01 | ZIP64 writing (current writer is 32-bit) | archives over 4 GiB or 65,535 entries cannot be produced | M | High | D05 |
 | E04 | Preserve Unix mode and external attributes | round-tripping a tar/zip tree loses permissions | S | Med | none |
 | E05 | TAR: write GNU long-name (`L`) entries instead of the 155/100 split | long paths currently throw | S | Med | none |
-| E07 | Multi-member GZIP (`cat a.gz b.gz`) | only the first member is read today | M | Med | none |
 | E08 | GZIP header detail (comment, OS, XFL) in the report | cheap provenance | S | Low | none |
 | E09 | Raw vs zlib-wrapped DEFLATE as an explicit choice | the app writes zlib-wrapped and reads both | S | Low | none |
 | E11 | Detect `.hzpkg` (heavenzip) by magic and name it | one more fleet format recognised instead of "unknown" | S | Med | none |
 | F01 | **E11 withdrawn.** `.hzpkg` has no magic of its own — read heavenzip's `src/orchestrator/detector.cpp`: it detects the *input* type, and `compress` writes the last tool's output plus a `.hzpipeline` sidecar. There is nothing for a browser to sniff, so the honest answer is that smlz cannot recognise one. | a wrong signature would be worse than no signature | — | — | — |
 | E13 | Multi-volume archives (`.z01`, `.001`) read by concatenation | common in the wild | M | Low | none |
-| E14 | Sample-based "what will this cost" estimate before packing | ziptastic declines a run it cannot win; smlz compresses blindly | M | Med | none |
 | E15 | Zstandard / Brotli read+write via WASM | would break the zero-dependency rule | L | High | D01 |
 | E16 | 7z / RAR reading via WASM | same | XL | Med | D01 |
 | E17 | XZ / bzip2 reading via WASM | same | L | Med | D01 |
@@ -148,6 +149,7 @@
 | D02 | Is smlz inside compfactory's coordination scope, or beside it? | (a) inside — update compfactory's README and licence table; (b) beside — nav only, prose untouched | E54 |
 | D03 | Fix kosh's ELF test? | (a) make the assertion platform-aware; (b) skip on non-Linux | E53 |
 | D04 | CLI parity in smlz? | (a) no, kosh owns the CLI; (b) a thin wrapper | E56 |
+| D05 | Where does ZIP64 writing live? | (a) in export-kit, the fleet's one writer, re-vendored here; (b) a second writer in `archive.js` | E01 |
 
 ## 9. Verification log
 
@@ -175,3 +177,5 @@
 | 2026-11-29 | `node test-node.js` after this pass | 30 passed, 0 failed |
 | 2026-11-29 | `node browser-test.js` after this pass | 15 passed, 0 failed |
 | 2026-11-29 | `node tools/bench.js` | five corpus rows measured; table written into `docs/FINDINGS.md` |
+| 2026-11-29 | `node test-node.js` after this pass | 33 passed, 0 failed |
+| 2026-11-29 | `node browser-test.js` after this pass | 17 passed, 0 failed |

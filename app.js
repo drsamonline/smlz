@@ -220,6 +220,7 @@
     }
 
     drawRows();
+    refreshEstimate();
   }
 
   function visibleEntries() {
@@ -409,6 +410,69 @@
     return built.node;
   }
 
+  /* A dropped folder is not a File list: it is a tree of entries that has to be
+     walked. Each file is renamed to its relative path, which is what the archive
+     needs and what the row then shows. */
+  function collectDropped(dataTransfer) {
+    var items = dataTransfer && dataTransfer.items ? Array.prototype.slice.call(dataTransfer.items) : [];
+    var entries = items.map(function (item) {
+      return item && item.webkitGetAsEntry ? item.webkitGetAsEntry() : null;
+    }).filter(Boolean);
+
+    if (!entries.length) {
+      return Promise.resolve(Array.prototype.slice.call((dataTransfer && dataTransfer.files) || []));
+    }
+
+    var collected = [];
+
+    function walk(entry, prefix) {
+      if (!entry) return Promise.resolve();
+      if (entry.isFile) {
+        return new Promise(function (resolve) {
+          entry.file(function (file) {
+            try {
+              collected.push(new File([file], prefix + entry.name, {
+                type: file.type,
+                lastModified: file.lastModified
+              }));
+            } catch (error) {
+              /* A browser that refuses the copy keeps the plain file. */
+              collected.push(file);
+            }
+            resolve();
+          }, function () { resolve(); });
+        });
+      }
+      if (entry.isDirectory) {
+        var reader = entry.createReader();
+        var batch = new Promise(function (resolve) {
+          var all = [];
+          (function readMore() {
+            /* A microtask between batches: a reader that calls back synchronously
+               would otherwise re-enter this function until the stack ran out. */
+            Promise.resolve().then(function () {
+              reader.readEntries(function (children) {
+                if (!children.length) { resolve(all); return; }
+                all = all.concat(Array.prototype.slice.call(children));
+                readMore();
+              }, function () { resolve(all); });
+            });
+          })();
+        });
+        return batch.then(function (children) {
+          return children.reduce(function (chain, child) {
+            return chain.then(function () { return walk(child, prefix + entry.name + "/"); });
+          }, Promise.resolve());
+        });
+      }
+      return Promise.resolve();
+    }
+
+    return entries.reduce(function (chain, entry) {
+      return chain.then(function () { return walk(entry, ""); });
+    }, Promise.resolve()).then(function () { return collected; });
+  }
+
   /* ------------------------------------------------------------ file intake */
 
   function addFiles(fileList, fromFolder) {
@@ -465,6 +529,48 @@
 
     $("stats").hidden = true;
     draw();
+  }
+
+  /* ------------------------------------------------------------- estimate */
+
+  var estimateToken = 0;
+
+  function sampleOf(file) {
+    var want = 64 * 1024;
+    if (file.size <= want * 3) return bytesOf(file);
+    var offsets = [0, Math.max(0, Math.floor(file.size / 2 - want / 2)), Math.max(0, file.size - want)];
+    return Promise.all(offsets.map(function (offset) {
+      return file.slice(offset, offset + want).arrayBuffer();
+    })).then(function (buffers) {
+      var total = buffers.reduce(function (sum, buffer) { return sum + buffer.byteLength; }, 0);
+      var out = new Uint8Array(total), at = 0;
+      buffers.forEach(function (buffer) {
+        out.set(new Uint8Array(buffer), at);
+        at += buffer.byteLength;
+      });
+      return out;
+    });
+  }
+
+  function refreshEstimate() {
+    var line = $("estimate");
+    if (state.mode !== "compress" || !state.files.length) {
+      line.hidden = true;
+      return;
+    }
+    var token = ++estimateToken;
+    var total = totalSize();
+    Promise.all(state.files.slice(0, 12).map(sampleOf)).then(function (parts) {
+      if (token !== estimateToken) return null;
+      return A.estimate(parts, total).then(function (result) {
+        if (token !== estimateToken) return;
+        var share = Math.round(result.ratio * 100);
+        line.textContent = "Estimate: about " + fmt(result.projected) + " — " +
+          (share >= 100 ? "no gain expected" : share + "% of " + fmt(total)) +
+          ", from a " + fmt(result.sampled) + " sample.";
+        line.hidden = false;
+      });
+    }).catch(function () { line.hidden = true; });
   }
 
   /* --------------------------------------------------------------- reading */
@@ -935,7 +1041,12 @@
     });
   });
   $("dropzone").addEventListener("drop", function (event) {
-    if (event.dataTransfer && event.dataTransfer.files) addFiles(event.dataTransfer.files, false);
+    if (!event.dataTransfer) return;
+    collectDropped(event.dataTransfer).then(function (files) {
+      addFiles(files, files.some(function (file) { return /\//.test(file.webkitRelativePath || file.name); }));
+    }).catch(function () {
+      addFiles(event.dataTransfer.files, false);
+    });
   });
   document.addEventListener("dragover", function (event) { event.preventDefault(); });
   document.addEventListener("drop", function (event) { event.preventDefault(); });
@@ -993,6 +1104,10 @@
       label.textContent = original;
     });
   });
+
+  /* Test hook: the folder walk needs a real drag to reach, which no headless
+     browser can perform. browser-test.js drives it with a mock entry tree. */
+  window.smlzInternals = { collectDropped: collectDropped, packName: packName };
 
   draw();
 })();

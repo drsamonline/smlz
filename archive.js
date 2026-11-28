@@ -737,6 +737,68 @@
   }
   A.gzipInfo = gzipInfo;
 
+  /* A gzip file may hold several members back to back: `cat a.gz b.gz` makes one,
+     and every tool reads it as the concatenation of its parts. The platform's
+     decompressor already returns the joined data; what it cannot say is where one
+     member ends, so this walks the stream and proves each boundary by checking
+     the CRC and length in the trailer that ends the member before it. */
+  function gzipMembers(input) {
+    var b = toBytes(input);
+    var members = [], offset = 0, guard = 0;
+
+    function trailerMatches(data, end) {
+      if (end < 8) return false;
+      var crc = u32(b, end - 8);
+      var size = u32(b, end - 4);
+      return crc32(data) === crc && (data.length >>> 0) === size;
+    }
+
+    return (function next() {
+      if (offset >= b.length || guard++ > 512) return Promise.resolve(members);
+      if (b[offset] !== 0x1f || b[offset + 1] !== 0x8b) {
+        /* Trailing zeros are padding; anything else is not a gzip stream. */
+        for (var i = offset; i < b.length; i++) {
+          if (b[i] !== 0) throw new Error("Bytes at offset " + offset + " are not a gzip member.");
+        }
+        return Promise.resolve(members);
+      }
+      var info = gzipInfo(b.subarray(offset));
+      var from = offset + info.headerSize;
+
+      /* Candidate boundaries: another gzip header. A false one inside compressed
+         data fails the trailer check below, so the scan simply continues. */
+      var candidates = [], p = from;
+      while (p < b.length - 18) {
+        if (b[p] === 0x1f && b[p + 1] === 0x8b && b[p + 2] === 0x08) {
+          try { gzipInfo(b.subarray(p)); candidates.push(p); } catch (error) { /* not a header */ }
+        }
+        p++;
+      }
+
+      function tryCandidate(index) {
+        if (index >= candidates.length) {
+          /* No further member: this one runs to the end of the file. */
+          return A.gunzip(b.subarray(offset)).then(function (data) {
+            members.push({ name: info.name, mtime: info.mtime, data: data });
+            offset = b.length;
+            return members;
+          });
+        }
+        var end = candidates[index];
+        return A.gunzip(b.subarray(offset, end)).then(function (data) {
+          if (!trailerMatches(data, end)) return tryCandidate(index + 1);
+          members.push({ name: info.name, mtime: info.mtime, data: data });
+          offset = end;
+          return next();
+        }, function () { return tryCandidate(index + 1); });
+      }
+
+      return tryCandidate(0);
+    })();
+  }
+  A.gzipMembers = gzipMembers;
+
+
   /* A gzip stream that remembers the file it came from. The platform's gzip
      writes a bare header, so `report.csv.gz` unpacks to nothing in particular;
      this one stores the name, which gzipInfo above then reads back. */
@@ -822,7 +884,13 @@
 
     if (kind.format === "gzip") {
       var info = gzipInfo(b);
-      return A.gunzip(b).then(function (inner) {
+      return gzipMembers(b).then(function (members) {
+        var joined = members.length === 1
+          ? members[0].data
+          : concat(members.map(function (member) { return member.data; }));
+        return { inner: joined, members: members };
+      }).then(function (walked) {
+        var inner = walked.inner;
         /* A .tar.gz is a TAR wearing a gzip coat: look inside before deciding. */
         if (detect(inner).format === "tar") {
           return open(inner).then(function (result) {
@@ -834,11 +902,13 @@
         return {
           kind: "single",
           format: "gzip",
+          members: walked.members.length,
           entries: [{
             path: name || "decompressed",
             size: inner.length,
             crc: crc32(inner),
             mtime: info.mtime,
+            members: walked.members.length,
             getBytes: function () { return Promise.resolve(inner); }
           }]
         };
@@ -869,6 +939,25 @@
     });
   }
   A.open = open;
+
+  /* ------------------------------------------------------------ size estimate */
+
+  /* What will this cost? Deflate a sample and scale it up. The answer is an
+     estimate and is labelled as one: text extrapolates well, and an archive of
+     PNGs is told the truth, which is that nothing will happen. */
+  function estimate(parts, totalSize) {
+    var sample = concat((parts || []).map(toBytes));
+    if (!sample.length) return Promise.resolve({ sampled: 0, projected: totalSize, ratio: 1 });
+    return A.deflateRaw(sample).then(function (packed) {
+      var ratio = packed.length / sample.length;
+      return {
+        sampled: sample.length,
+        ratio: ratio,
+        projected: Math.min(totalSize, Math.round(totalSize * ratio))
+      };
+    });
+  }
+  A.estimate = estimate;
 
   /* ------------------------------------------------------------- self-check */
 

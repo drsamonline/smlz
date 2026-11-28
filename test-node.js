@@ -412,6 +412,55 @@ function textOf(bytes) {
     }
   });
 
+  await test("a gzip holding several members is read as all of them", async () => {
+    const one = await Archive.gzipNamed("one.txt", bytesOf("first member\n"));
+    const two = await Archive.gzipNamed("two.txt", bytesOf("second member\n"));
+    const both = new Uint8Array(one.length + two.length);
+    both.set(one, 0);
+    both.set(two, one.length);
+
+    const members = await Archive.gzipMembers(both);
+    assert.deepStrictEqual(members.map(m => m.name), ["one.txt", "two.txt"]);
+    assert.deepStrictEqual(members.map(m => textOf(m.data)), ["first member\n", "second member\n"]);
+
+    const opened = await Archive.open(both);
+    assert.strictEqual(opened.members, 2);
+    assert.strictEqual(textOf(await opened.entries[0].getBytes()), "first member\nsecond member\n");
+  });
+
+  await test("a gzip header inside compressed data does not split the stream", async () => {
+    /* 1f 8b 08 in the payload is the shape of a gzip header. Only the trailer
+       check proves a boundary, and this data has no trailer to match. */
+    const payload = bytesOf("x".repeat(10) + String.fromCharCode(0x1f, 0x8b, 0x08) + "y".repeat(6000));
+    const stream = await Archive.gzipNamed("tricky.txt", payload);
+    const members = await Archive.gzipMembers(stream);
+    assert.strictEqual(members.length, 1);
+    assert.deepStrictEqual(members[0].data, payload);
+  });
+
+  await test("the size estimate tracks text and tells the truth about noise", async () => {
+    const text = bytesOf("the archive is a container of entries and each entry has a name\n".repeat(2000));
+    const textEstimate = await Archive.estimate([text], text.length * 4);
+    assert.ok(textEstimate.ratio < 0.5, "text estimate was " + textEstimate.ratio);
+    assert.ok(textEstimate.projected < text.length * 4);
+
+    /* xorshift, not a linear walk: (i * k) % 256 repeats every 256 bytes and
+       deflate eats it, which is how the first version of this check passed a
+       "random" sample that was not random. */
+    let seed = 123456789;
+    const random = Uint8Array.from({ length: 40000 }, () => {
+      seed ^= seed << 13; seed >>>= 0;
+      seed ^= seed >>> 17;
+      seed ^= seed << 5; seed >>>= 0;
+      return seed & 0xff;
+    });
+    const noiseEstimate = await Archive.estimate([random], random.length);
+    assert.ok(noiseEstimate.ratio > 0.98, "noise estimate was " + noiseEstimate.ratio);
+
+    const empty = await Archive.estimate([], 1234);
+    assert.deepStrictEqual(empty, { sampled: 0, projected: 1234, ratio: 1 });
+  });
+
   await test("human sizes read the way people say them", () => {
     assert.strictEqual(Archive.human(512), "512 B");
     assert.strictEqual(Archive.human(1536), "1.5 KB");

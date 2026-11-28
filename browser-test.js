@@ -343,6 +343,46 @@ function reset(dir) {
     }, { timeout: 20000 });
   });
 
+  await check("the estimate appears before the work is done", async () => {
+    await page.click("#compressMode");
+    await page.select("#archiveFormat", "ZIP");
+    const input = await page.$("#fileInput");
+    await input.uploadFile(path.join(FILES, "notes.txt"));
+    await page.waitForFunction(() => {
+      const line = document.getElementById("estimate");
+      return line && !line.hidden && /Estimate/.test(line.textContent);
+    }, { timeout: 10000 });
+    const text = await page.$eval("#estimate", el => el.textContent);
+    if (!/%|no gain/.test(text)) throw new Error("estimate reads: " + text);
+  });
+
+  await check("a dropped folder is walked into relative paths", async () => {
+    const names = await page.evaluate(async () => {
+      const file = (name, text) => ({
+        isFile: true, isDirectory: false, name,
+        file: cb => cb(new File([text], name, { type: "text/plain" }))
+      });
+      const dir = (name, children) => ({
+        isFile: false, isDirectory: true, name,
+        createReader: () => {
+          let served = false;
+          return { readEntries: cb => { cb(served ? [] : children); served = true; } };
+        }
+      });
+      const tree = dir("pack", [
+        dir("sub", [file("deep.txt", "deep")]),
+        file("top.txt", "top")
+      ]);
+      const dropped = await window.smlzInternals.collectDropped({
+        items: [{ webkitGetAsEntry: () => tree }],
+        files: []
+      });
+      return dropped.map(entry => entry.name).sort();
+    });
+    const expected = ["pack/sub/deep.txt", "pack/top.txt"];
+    if (names.join(",") !== expected.join(",")) throw new Error("walked: " + names.join(","));
+  });
+
   await check("a file that is not an archive is refused in words", async () => {
     await page.click("#compressMode");
     await page.click("#extractMode");

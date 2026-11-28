@@ -61,6 +61,7 @@ What that boundary means here, in both directions:
 | TAR | yes | yes | ustar; long paths split into prefix and name; GNU long names and PAX read |
 | TAR.GZ | yes | yes | Unpacks to the files inside, not to one blob |
 | GZIP | yes | yes | The stream carries the original name, so `report.csv.gz` comes back as `report.csv` |
+| GZIP, several members | — | yes | `cat a.gz b.gz` reads as the joined data, member by member |
 | DEFLATE | yes | yes | zlib-wrapped or raw, both read |
 | Encrypted ZIP | no | yes | AES-256/192/128 (WinZip AE-1/AE-2) and traditional ZipCrypto |
 
