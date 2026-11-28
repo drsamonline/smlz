@@ -39,6 +39,7 @@ mechanism. SMLZ is the member that needs no install.
 | [lexora](https://github.com/drsamonline/lexora) | the text canonicaliser |
 | [compfactory](https://github.com/drsamonline/compfactory) | the rules |
 | **smlz** | **the browser front door — ZIP and TAR in a tab, no install** |
+| [a2z](https://github.com/drsamonline/a2z) | the CHCE reader — opens the `.dr` stream this page hands on |
 
 What that boundary means here, in both directions:
 

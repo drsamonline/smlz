@@ -32,7 +32,7 @@
 | S17 | 8 end-to-end browser checks in headless Chrome | `node browser-test.js` 8/8 |
 | S18 | CI runs the engine tests on every push | run `success` on `5b4ef29` |
 | S19 | Family docs: `README.md`, `LICENSE`, `PRIVACY.md`, `SECURITY.md`, `NOTICE`, `PROJECT_OVERVIEW.md`, `VERSION`, `PAGES.json`, `.nojekyll` | repo tree |
-| S20 | Fleet nav on the page, 7 members, `smlz` marked current | commit `3688b37`; read-back of all 7 repos |
+| S20 | Fleet nav on the page, `smlz` marked current; 7 members at `3688b37`, 8 after a2z joined in `34496fb` | read-back of all 7 repos |
 | S21 | Badge set in `docs/assets/` (build, tests, licence, offline, deps) | repo tree; live badge withheld until B01 |
 | S22 | `docs/404.html` in the family shape, reading `smlz-theme` | commit `3688b37` |
 | S23 | Added to the fleet nav of HCS, ziptastic, heavenzip, kosh, lexora, compfactory | `c6193f9`, `4df6fef`, `20c53c8`, `af558b5`, `b1e330f`, `6183fe7` |
@@ -154,7 +154,7 @@
 | 2026-11-28 | `node browser-test.js` | 8 passed, 0 failed |
 | 2026-11-28 | `node --check app.js archive.js` | clean |
 | 2026-11-28 | CI *Test* on `5b4ef29` | success |
-| 2026-11-28 | fleet nav read-back, 7 repos | 7 members each, `aria-current` correct |
+| 2026-11-28 | fleet nav read-back, 7 repos | 7 members each, `aria-current` correct; a2z added 2026-11-28 in `34496fb` |
 | 2026-11-28 | `GET /repos/drsamonline/smlz/pages` | 404 — not enabled (B01) |
 | 2026-11-29 | `gh api repos/drsamonline/smlz` | description null, homepage null, topics empty (B02–B04) |
 | 2026-11-29 | `catalogue.json` read-back | description "No description yet." (B06) |

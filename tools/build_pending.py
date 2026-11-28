@@ -31,6 +31,7 @@ FLEET = [
     ("lexora", "https://drsamonline.github.io/lexora/", "the text canonicaliser"),
     ("compfactory", "https://drsamonline.github.io/compfactory/", "the rules"),
     ("smlz", "https://drsamonline.github.io/smlz/", "the browser front door"),
+    ("a2z", "https://drsamonline.github.io/a2z/", "the CHCE reader"),
 ]
 
 STYLE = """
