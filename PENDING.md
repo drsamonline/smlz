@@ -4,7 +4,7 @@
 |---|---|
 | Repository | https://github.com/drsamonline/smlz |
 | This page, rendered | https://drsamonline.github.io/smlz/pending.html (needs Pages enabled — see B01) |
-| Version | 1.4.0 |
+| Version | 1.5.0 |
 | Owner | Dr Sohil Momin — sohilmomin2000@gmail.com |
 | Updated | 2026-11-29 |
 | Rule | A row is only in **Shipped** with a command or a commit behind it. Everything else is a claim, and claims live in the other sections. |
@@ -34,7 +34,7 @@
 | S19 | Family docs: `README.md`, `LICENSE`, `PRIVACY.md`, `SECURITY.md`, `NOTICE`, `PROJECT_OVERVIEW.md`, `VERSION`, `PAGES.json`, `.nojekyll` | repo tree |
 | S20 | Fleet nav on the page, `smlz` marked current; 7 members at `3688b37`, 8 after a2z joined in `34496fb` | read-back of all 7 repos |
 | S21 | Badge set in `docs/assets/` (build, tests, licence, offline, deps) | repo tree; live badge withheld until B01 |
-| S22 | `docs/404.html` in the family shape, reading `smlz-theme` | commit `3688b37` |
+| S22 | A 404 page in the family shape, reading `smlz-theme` — moved from `docs/` to the publishing root in 1.5.0, where Pages will actually serve it | commit `3688b37`, then the move |
 | S23 | Added to the fleet nav of HCS, ziptastic, heavenzip, kosh, lexora, compfactory | `c6193f9`, `4df6fef`, `20c53c8`, `af558b5`, `b1e330f`, `6183fe7` |
 | S24 | `smlz` added to `catalogue.json` under `chce` | `2267fba`; profile README lists it |
 | S25 | dependabot for the pinned actions | `.github/dependabot.yml` |
@@ -69,6 +69,10 @@
 | S54 | A gzip holding several members is read as all of them, each boundary proved by its trailer | `test-node.js` "a gzip holding several members" + the false-header case |
 | S55 | A size estimate before the work is done, from a sampled deflate | `test-node.js` "the size estimate tracks text"; `browser-test.js` "the estimate appears" |
 | S56 | Dropping a folder walks it into relative paths | `browser-test.js` "a dropped folder is walked"; the walk's own re-entrancy guard |
+| S57 | Installable and offline: `manifest.webmanifest`, two PNG icons, `sw.js` caching the shell | `browser-test.js` "the manifest and the service worker make it installable and offline" — reloads with the network off |
+| S58 | Rename and reorder before packing, kept per File so order cannot desynchronise it | `browser-test.js` "a file can be renamed and moved before packing" |
+| S59 | `tools/check_links.py` and a weekly `Links` workflow; the 404 page moved to the publishing root, where Pages will serve it | `python3 tools/check_links.py --offline` → "every link checked here is fine" |
+| S60 | Every job carries a token: a superseded run cannot touch the screen, and the delayed redraw after a job is gone | three consecutive browser runs, 19/19 each, after three different flaky failures |
 
 ## 2. Blocked on the owner
 
@@ -87,7 +91,6 @@
 
 | ID | Item | Why |
 |---|---|---|
-| L02 | A weekly link-check over the fleet nav | eight hand-maintained navs will rot |
 
 ## 4. Enhancements — engine
 
@@ -109,9 +112,7 @@
 
 | ID | Enhancement | Why it matters | Effort | Value | Gate |
 |---|---|---|---|---|---|
-| E23 | Rename and reorder before packing | folder packing now keeps paths (S38), but a file still cannot be renamed | M | Med | none |
 | E27 | Streaming extraction past 250 MB via File System Access API | removes the memory ceiling | L | High | none |
-| E28 | PWA: manifest + service worker, installable and offline | the family ships installable apps elsewhere | M | Med | none |
 | E29 | Keyboard shortcuts (open, run, clear, escape) | keyboard users | S | Med | none |
 | E30 | Remember the last format and method | theme is remembered, the choice is not | S | Low | none |
 | E31 | Paste files from the clipboard | screenshots into a ZIP | S | Low | none |
@@ -178,4 +179,6 @@
 | 2026-11-29 | `node browser-test.js` after this pass | 15 passed, 0 failed |
 | 2026-11-29 | `node tools/bench.js` | five corpus rows measured; table written into `docs/FINDINGS.md` |
 | 2026-11-29 | `node test-node.js` after this pass | 33 passed, 0 failed |
-| 2026-11-29 | `node browser-test.js` after this pass | 17 passed, 0 failed |
+| 2026-11-29 | `node browser-test.js` after this pass | 19 passed, 0 failed |
+| 2026-11-29 | `python3 tools/check_links.py --offline` | 13 internal links, all present |
+| 2026-11-29 | `node browser-test.js` three times | 19/19 each — the flakiness was a stale job, and it is fixed |

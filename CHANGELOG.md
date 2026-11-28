@@ -2,6 +2,37 @@
 
 Every release, what it changed, and what it cost. Newest first.
 
+### Fixed (1.5.0)
+
+- Three browser checks failed intermittently, each for a different reason and all
+  of them the same reason: a finished job left work behind. A completion from a
+  superseded run could still draw, and a 1.6-second timer rebuilt every row after
+  the work ended, detaching whatever the reader had started clicking. Every job now
+  carries a token, a superseded one returns early, and the timer only resets the
+  button label. Three consecutive runs are clean.
+
+## 1.5.0 — 2026-11-29
+
+Installable, editable, and checked.
+
+### Added
+
+- **Installable and offline.** A web manifest, two icons, and a service worker
+  that caches the shell — the page opens a second time with the network off, and
+  the browser test proves it by pulling the plug and reloading.
+- **Rename and reorder before packing.** The name in a row is a button; the two
+  arrows move a file up or down. Names are kept on the File, so reordering cannot
+  desynchronise them from the data.
+- **`tools/check_links.py`** and a weekly `Links` workflow: internal targets are
+  checked on every push, every external host once a week.
+
+### Fixed
+
+- `docs/404.html` could never be served: Pages publishes this repository from the
+  root, and a 404 page has to sit at the publishing root to be used. It is
+  `404.html` now, and the link checker would have caught the dead reference if the
+  page had been linked.
+
 ## 1.4.0 — 2026-11-29
 
 Three gaps closed, and one question handed to the owner rather than guessed at.

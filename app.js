@@ -40,6 +40,7 @@
     sort: "name",
     busy: false,
     cancelled: false,
+    job: 0,
     messageTimer: 0
   };
 
@@ -106,9 +107,14 @@
   }
 
   /* A folder upload gives every file a relative path. That path is the name it
-     should have inside the archive, so the tree survives the round trip. */
+     should have inside the archive, so the tree survives the round trip. A name
+     typed into the row wins over both, and is kept on the File rather than in a
+     parallel array, so reordering cannot desynchronise it. */
+  var nameOverrides = new WeakMap();
+
   function packName(file) {
-    return A.safePath(file.webkitRelativePath || file.name);
+    var override = nameOverrides.get(file);
+    return A.safePath(override || file.webkitRelativePath || file.name);
   }
 
   function totalSize() {
@@ -309,7 +315,7 @@
       var name = packName(file);
       var advice = A.advice(name, file.size);
       var small = fmt(file.size) + (advice.note ? " · " + advice.note : "");
-      var node = fileRow(name, file, small, advice.packed);
+      var node = fileRow(name, file, small, advice.packed, index);
       var button = node.querySelector(".drop-file");
       button.addEventListener("click", function () {
         state.files.splice(index, 1);
@@ -348,8 +354,46 @@
     return { node: node, what: what };
   }
 
-  function fileRow(name, file, small, warn) {
+  function fileRow(name, file, small, warn, index) {
     var built = baseRow(name, tagFor(name));
+
+    /* The name is a button: click it and it becomes an input. */
+    var title = built.what.querySelector("b");
+    title.setAttribute("role", "button");
+    title.setAttribute("tabindex", "0");
+    title.setAttribute("title", "Rename this file inside the archive");
+    title.addEventListener("click", function () { startRename(); });
+    title.addEventListener("keydown", function (event) {
+      if (event.key === "Enter" || event.key === " ") { event.preventDefault(); startRename(); }
+    });
+
+    function startRename() {
+      var input = document.createElement("input");
+      input.type = "text";
+      input.className = "rename";
+      input.value = packName(file);
+      input.setAttribute("aria-label", "Name inside the archive");
+      built.what.replaceChild(input, title);
+      input.focus();
+      input.select();
+
+      var done = false;
+      function commit(save) {
+        if (done) return;
+        done = true;
+        if (save) {
+          var next = input.value.trim();
+          if (next && next !== name) nameOverrides.set(file, A.safePath(next));
+        }
+        draw();
+      }
+      input.addEventListener("keydown", function (event) {
+        if (event.key === "Enter") { event.preventDefault(); commit(true); }
+        if (event.key === "Escape") { event.preventDefault(); commit(false); }
+      });
+      input.addEventListener("blur", function () { commit(true); });
+    }
+
     var sub = document.createElement("small");
     sub.textContent = small || "";
     if (warn) sub.className = "warn";
@@ -359,6 +403,27 @@
     num.className = "num";
     num.textContent = fmt(file.size);
     built.node.append(num);
+
+    var order = document.createElement("span");
+    order.className = "order";
+    [[-1, "\u2191", "Move up"], [1, "\u2193", "Move down"]].forEach(function (spec) {
+      var button = document.createElement("button");
+      button.type = "button";
+      button.className = "nudge";
+      button.textContent = spec[1];
+      button.setAttribute("aria-label", spec[2] + ": " + name);
+      button.disabled = index + spec[0] < 0 || index + spec[0] >= state.files.length;
+      button.addEventListener("click", function () {
+        var target = index + spec[0];
+        if (target < 0 || target >= state.files.length) return;
+        var moved = state.files.splice(index, 1)[0];
+        state.files.splice(target, 0, moved);
+        $("stats").hidden = true;
+        draw();
+      });
+      order.append(button);
+    });
+    built.node.append(order);
 
     var remove = document.createElement("button");
     remove.type = "button";
@@ -579,6 +644,7 @@
     if (!state.files.length) return;
     state.busy = true;
     state.cancelled = false;
+    var job = ++state.job;
     $("cancelBtn").hidden = false;
     draw();
     progress(8, "Reading the archive…");
@@ -625,6 +691,7 @@
     });
 
     chain.then(function () {
+      if (job !== state.job) return;
       var unpacked = combined.reduce(function (sum, entry) { return sum + (entry.size || 0); }, 0);
       if (unpacked > MAX_OUTPUT) {
         throw new Error("This unpacks to " + fmt(unpacked) + ", past the 250 MB safety limit for one run.");
@@ -642,6 +709,7 @@
       hideProgress();
       draw();
     }).catch(function (error) {
+      if (job !== state.job) return;
       state.opened = null;
       state.selected = new Set();
       state.busy = false;
@@ -658,6 +726,7 @@
     state.busy = true;
     state.cancelled = false;
     state.verified = null;
+    var job = ++state.job;
     $("cancelBtn").hidden = false;
     draw();
     progress(10, "Reading the files…");
@@ -679,6 +748,7 @@
       var rest = list.filter(function (item, index) { return index !== manifestIndex; });
       progress(40, "Hashing " + rest.length + (rest.length === 1 ? " file…" : " files…"));
       return A.verifyManifest(manifest, rest).then(function (result) {
+        if (job !== state.job) return;
         state.verified = {
           result: result,
           manifest: list[manifestIndex].name,
@@ -701,6 +771,7 @@
         ], null);
       });
     }).catch(function (error) {
+      if (job !== state.job) return;
       state.busy = false;
       state.verified = null;
       hideProgress();
@@ -932,6 +1003,7 @@
     if (state.busy) return;
     state.busy = true;
     state.cancelled = false;
+    state.job++;
     clearMessage();
     $("stats").hidden = true;
     $("report").hidden = true;
@@ -941,15 +1013,29 @@
     $("buttonText").textContent = state.mode === "extract" ? "Unpacking…" : "Compressing…";
     progress(2, "Starting…");
 
+    var job = state.job;
     task.then(function (message) {
+      if (job !== state.job) return;
       if (message) progress(100, message);
       state.busy = false;
       $("mainBtn").disabled = false;
       $("secondBtn").disabled = false;
       $("cancelBtn").hidden = true;
       $("buttonText").textContent = "Done";
-      window.setTimeout(function () { draw(); }, 1600);
+      var finished = state.job;
+      /* Only the label goes back: a full redraw here rebuilt the rows a second and
+         a half after the work ended, which detached whatever the reader was
+         already clicking. */
+      window.setTimeout(function () {
+        if (state.job !== finished || state.busy) return;
+        $("buttonText").textContent = state.mode === "extract" ? "Download file"
+          : state.mode === "verify" ? "Choose files to verify"
+          : ($("archiveFormat").value === "ZIP" || $("archiveFormat").value === "TAR" || $("archiveFormat").value === "TAR.GZ")
+            ? "Compress & download"
+            : "Create ." + $("archiveFormat").value.toLowerCase() + " file";
+      }, 1600);
     }).catch(function (error) {
+      if (job !== state.job) return;
       state.busy = false;
       hideProgress();
       $("mainBtn").disabled = false;
@@ -1104,6 +1190,14 @@
       label.textContent = original;
     });
   });
+
+  /* Offline install: the shell is cached so a second visit needs no network.
+     It is a bonus, never a requirement — a failure here changes nothing else. */
+  if ("serviceWorker" in navigator && location.protocol !== "file:") {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("sw.js").catch(function () { /* served from somewhere without one */ });
+    });
+  }
 
   /* Test hook: the folder walk needs a real drag to reach, which no headless
      browser can perform. browser-test.js drives it with a mock entry tree. */

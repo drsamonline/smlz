@@ -11,6 +11,7 @@
 const fs = require("fs");
 const path = require("path");
 const puppeteer = require("puppeteer-core");
+const http = require("http");
 const crypto = require("crypto");
 const Archive = require("./archive.js");
 const { AES256_ZIP } = require("./tests/fixtures.js");
@@ -19,6 +20,32 @@ const ROOT = __dirname;
 const DL = path.join(ROOT, "..", "downloads-test");
 const FILES = path.join(ROOT, "..", "testfiles");
 const errors = [];
+
+const TYPES = {
+  ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8", ".json": "application/json",
+  ".webmanifest": "application/manifest+json", ".png": "image/png",
+  ".svg": "image/svg+xml", ".md": "text/markdown; charset=utf-8", ".txt": "text/plain; charset=utf-8"
+};
+
+/* A static server for this one directory. The app is tested over file:// for most
+   checks, but a service worker needs an origin and https-or-localhost, so the
+   offline check gets a real one. */
+function serve(root) {
+  return new Promise(resolve => {
+    const server = http.createServer((req, res) => {
+      const clean = decodeURIComponent(req.url.split("?")[0]).replace(/^\/+/, "") || "index.html";
+      const file = path.join(root, clean);
+      if (!file.startsWith(root) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+        res.writeHead(404).end("not found");
+        return;
+      }
+      res.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream" });
+      fs.createReadStream(file).pipe(res);
+    });
+    server.listen(0, "127.0.0.1", () => resolve({ server, port: server.address().port }));
+  });
+}
 let passed = 0;
 const failures = [];
 
@@ -62,6 +89,9 @@ function reset(dir) {
     headless: true,
     args: ["--no-sandbox", "--allow-file-access-from-files"]
   });
+  const { server, port } = await serve(ROOT);
+  const origin = `http://127.0.0.1:${port}/`;
+
   const page = await browser.newPage();
   page.on("pageerror", e => errors.push("pageerror: " + e.message));
   page.on("console", m => { if (m.type() === "error") errors.push("console: " + m.text()); });
@@ -183,7 +213,9 @@ function reset(dir) {
       { name: "keep-two.txt", data: new TextEncoder().encode("two\n") },
       { name: "leave-me-out.txt", data: new TextEncoder().encode("three\n") }
     ]);
+    if (!three || !three.length) throw new Error("the three-entry TAR fixture came out empty");
     fs.writeFileSync(path.join(FILES, "three.tar"), Buffer.from(three));
+    if (!fs.statSync(path.join(FILES, "three.tar")).size) throw new Error("the three.tar fixture is 0 bytes on disk");
     await page.click("#extractMode");
     const picker = await page.$("#fileInput");
     await picker.uploadFile(path.join(FILES, "three.tar"));
@@ -383,6 +415,46 @@ function reset(dir) {
     if (names.join(",") !== expected.join(",")) throw new Error("walked: " + names.join(","));
   });
 
+  await check("a file can be renamed and moved before packing", async () => {
+    reset(DL);
+    /* Start from an empty selection: an earlier check may have left files behind,
+       and a duplicate upload is skipped by name, size and mtime. */
+    await page.click("#extractMode");
+    await page.click("#compressMode");
+    await page.select("#archiveFormat", "ZIP");
+    const input = await page.$("#fileInput");
+    await input.uploadFile(path.join(FILES, "notes.txt"), path.join(FILES, "table.csv"));
+    await page.waitForFunction(() => document.querySelectorAll("#fileList .row").length === 2, { timeout: 10000 });
+
+    /* Rename the first row, then move it down. */
+    await page.click("#fileList .row:first-child .what b");
+    await page.waitForSelector("#fileList .rename");
+    /* Type and confirm in one go: a blur between the two would commit the name
+       and rebuild the row, leaving the next keystroke on a detached node. */
+    await page.$eval("#fileList .rename", el => {
+      el.value = "renamed.txt";
+      el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    await page.waitForFunction(() => {
+      const first = document.querySelector("#fileList .row .what b");
+      return first && first.textContent === "renamed.txt";
+    }, { timeout: 5000 });
+
+    await page.click("#fileList .row:first-child .nudge:last-child");
+    await page.waitForFunction(() => {
+      const names = [...document.querySelectorAll("#fileList .row .what b")].map(b => b.textContent);
+      return names[0] === "table.csv" && names[1] === "renamed.txt";
+    }, { timeout: 5000 });
+
+    await page.click("#mainBtn");
+    const file = await waitForFile(DL, /\.zip$/);
+    const opened = await Archive.open(new Uint8Array(fs.readFileSync(file)));
+    const names = opened.entries.map(e => e.path);
+    if (names.join(",") !== "table.csv,renamed.txt") throw new Error("entries: " + names.join(","));
+    const body = Buffer.from(await opened.entries[1].getBytes()).toString();
+    if (!body.includes("smlz end to end")) throw new Error("renamed entry kept the wrong bytes");
+  });
+
   await check("a file that is not an archive is refused in words", async () => {
     await page.click("#compressMode");
     await page.click("#extractMode");
@@ -396,12 +468,53 @@ function reset(dir) {
     }, { timeout: 15000 });
   });
 
+  await check("the manifest and the service worker make it installable and offline", async () => {
+    const worker = await browser.newPage();
+    await worker.goto(origin, { waitUntil: "load" });
+
+    const manifest = await worker.evaluate(async () => {
+      const link = document.querySelector('link[rel="manifest"]');
+      if (!link) return { ok: false, why: "no manifest link" };
+      const response = await fetch(link.href);
+      const data = await response.json();
+      return { ok: response.ok, name: data.short_name, icons: data.icons.length, display: data.display };
+    });
+    if (!manifest.ok || !manifest.icons) throw new Error("manifest: " + JSON.stringify(manifest));
+    if (manifest.display !== "standalone") throw new Error("display: " + manifest.display);
+
+    const registered = await worker.evaluate(async () => {
+      const reg = await navigator.serviceWorker.ready;
+      /* ready resolves with an active registration; the worker itself may still
+         be activating, so wait for the state rather than assume it. */
+      for (let i = 0; i < 60 && reg.active && reg.active.state !== "activated"; i++) {
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+      return { scope: reg.scope, state: (reg.active || {}).state };
+    });
+    if (registered.state !== "activated") throw new Error("worker state: " + registered.state);
+
+    /* Cache the shell, then pull the plug and reload. */
+    await worker.evaluate(() => new Promise(resolve => setTimeout(resolve, 400)));
+    await worker.setOfflineMode(true);
+    await worker.reload({ waitUntil: "load" });
+    const offline = await worker.evaluate(() => ({
+      hasDropzone: !!document.getElementById("dropzone"),
+      hasEngine: typeof window.Archive === "object",
+      title: document.title
+    }));
+    await worker.setOfflineMode(false);
+    await worker.close();
+
+    if (!offline.hasDropzone || !offline.hasEngine) throw new Error("offline reload lost the app: " + JSON.stringify(offline));
+  });
+
   await check("no page errors were raised along the way", async () => {
     const real = errors.filter(e => !/favicon|net::ERR_FILE_NOT_FOUND/i.test(e));
     if (real.length) throw new Error(real.join(" | "));
   });
 
   await browser.close();
+  server.close();
   console.log("\n" + passed + " passed, " + failures.length + " failed");
   if (failures.length) process.exit(1);
 })().catch(error => {

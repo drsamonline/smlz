@@ -1,0 +1,33 @@
+name: Links
+
+# The fleet nav is hand-maintained in eight repositories and the README points at
+# a dozen hosts. A weekly walk finds the rot before a reader does.
+
+on:
+  schedule:
+    - cron: "41 4 * * 1"      # Mondays, 04:41 UTC
+  workflow_dispatch: {}
+  push:
+    branches: [ main ]
+    paths:
+      - "index.html"
+      - "404.html"
+      - "docs/pending.html"
+      - "tools/check_links.py"
+
+permissions:
+  contents: read
+
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # was @v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065   # was @v5
+        with:
+          python-version: "3.12"
+      - name: Internal targets exist
+        run: python3 tools/check_links.py --offline
+      - name: Every external link answers
+        run: python3 tools/check_links.py
