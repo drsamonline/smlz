@@ -1,0 +1,691 @@
+/* archive.js — the SMLZ archive engine. One file, no dependencies.
+ *
+ * Reads and writes ZIP and TAR, and reads GZIP / DEFLATE, using the platform's
+ * own Compression Streams. Nothing here is bundled, nothing is fetched.
+ *
+ * Three habits are borrowed from ziptastic (github.com/drsamonline/ziptastic),
+ * the native CHCE engine:
+ *
+ *   1. Identify the container by its magic bytes, not by its name. A .zip that
+ *      is really a gzip stream still opens, and a file that is not an archive is
+ *      refused instead of half-read.
+ *   2. Carry a digest. Every entry has a CRC-32; the app can also publish a
+ *      SHA-256 manifest of what came out, so an unpack can be checked later.
+ *   3. Say when it cannot. A format this engine does not decode is named
+ *      plainly, with the tool that does.
+ *
+ * PolyForm Noncommercial 1.0.0. (c) 2026 Dr Sohil Momin.
+ */
+(function (root, factory) {
+  var api = factory();
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  root.Archive = api;
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  "use strict";
+
+  var VERSION = "1.0.0";
+  var A = { version: VERSION };
+
+  var G = typeof globalThis !== "undefined" ? globalThis : this;
+  var encoder = typeof TextEncoder !== "undefined" ? new TextEncoder() : null;
+  var decoder = typeof TextDecoder !== "undefined" ? new TextDecoder() : null;
+
+  /* ------------------------------------------------------------------ bytes */
+
+  function toBytes(data) {
+    if (data == null) return new Uint8Array(0);
+    if (data instanceof Uint8Array) return data;
+    if (data instanceof ArrayBuffer) return new Uint8Array(data);
+    if (ArrayBuffer.isView(data)) return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+    if (typeof data === "string") return utf8(data);
+    throw new TypeError("archive.js: cannot read " + (typeof data) + " as bytes");
+  }
+
+  function utf8(text) {
+    if (encoder) return encoder.encode(text);
+    return Uint8Array.from(unescape(encodeURIComponent(text)), function (c) { return c.charCodeAt(0); });
+  }
+
+  function textOf(bytes) {
+    if (decoder) return decoder.decode(bytes);
+    return decodeURIComponent(escape(String.fromCharCode.apply(null, bytes)));
+  }
+
+  function concat(chunks) {
+    var total = 0, i, out, off = 0;
+    for (i = 0; i < chunks.length; i++) total += chunks[i].length;
+    out = new Uint8Array(total);
+    for (i = 0; i < chunks.length; i++) { out.set(chunks[i], off); off += chunks[i].length; }
+    return out;
+  }
+
+  /* ---------------------------------------------------------------- crc-32 */
+
+  var CRC_TABLE = (function () {
+    var table = new Uint32Array(256), c, n, k;
+    for (n = 0; n < 256; n++) {
+      c = n;
+      for (k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+      table[n] = c >>> 0;
+    }
+    return table;
+  })();
+
+  function crc32(data) {
+    var bytes = toBytes(data), c = 0xffffffff, i;
+    for (i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  }
+  A.crc32 = crc32;
+
+  /* --------------------------------------------------- compression streams */
+
+  function canStream() {
+    return typeof G.CompressionStream !== "undefined" && typeof G.DecompressionStream !== "undefined";
+  }
+  A.canStream = canStream;
+
+  function transform(bytes, format, kind) {
+    if (!canStream()) {
+      return Promise.reject(new Error(
+        "This browser has no Compression Streams. Use a current Chrome, Edge, Firefox or Safari."));
+    }
+    var stream = kind === "compress" ? new G.CompressionStream(format) : new G.DecompressionStream(format);
+    var writer = stream.writable.getWriter();
+    var reader = stream.readable.getReader();
+    var chunks = [], total = 0;
+    var pump = writer.write(toBytes(bytes)).then(function () { return writer.close(); });
+    return new Promise(function (resolve, reject) {
+      pump.catch(reject);
+      (function read() {
+        reader.read().then(function (r) {
+          if (r.done) {
+            var out = new Uint8Array(total), off = 0, i;
+            for (i = 0; i < chunks.length; i++) { out.set(chunks[i], off); off += chunks[i].length; }
+            resolve(out);
+          } else { chunks.push(r.value); total += r.value.length; read(); }
+        }, reject);
+      })();
+    });
+  }
+
+  A.gzip = function (b) { return transform(b, "gzip", "compress"); };
+  A.gunzip = function (b) { return transform(b, "gzip", "decompress"); };
+  A.deflate = function (b) { return transform(b, "deflate", "compress"); };
+  A.inflate = function (b) { return transform(b, "deflate", "decompress"); };
+  A.deflateRaw = function (b) { return transform(b, "deflate-raw", "compress"); };
+  A.inflateRaw = function (b) { return transform(b, "deflate-raw", "decompress"); };
+
+  /* ------------------------------------------------------- format sniffing */
+
+  function startsWith(bytes, sig, offset) {
+    offset = offset || 0;
+    if (bytes.length < offset + sig.length) return false;
+    for (var i = 0; i < sig.length; i++) if (bytes[offset + i] !== sig[i]) return false;
+    return true;
+  }
+
+  /* The container is named by its bytes. The extension is a hint, never proof. */
+  function detect(bytes) {
+    var b = toBytes(bytes);
+    if (!b.length) return { format: "empty", label: "Empty file", decodable: false };
+
+    if (startsWith(b, [0x50, 0x4b, 0x03, 0x04]) || startsWith(b, [0x50, 0x4b, 0x05, 0x06]) ||
+        startsWith(b, [0x50, 0x4b, 0x07, 0x08])) {
+      return { format: "zip", label: "ZIP archive", decodable: true };
+    }
+    if (startsWith(b, [0x1f, 0x8b])) return { format: "gzip", label: "GZIP stream", decodable: true };
+    if (startsWith(b, [0x43, 0x48, 0x43, 0x45])) {
+      return {
+        format: "chce",
+        label: "CHCE stream (ziptastic)",
+        decodable: false,
+        reason: "This is a ziptastic .dr stream. Its codecs (rANS, BWT, PPMd, LZMA2) live in the native ziptastic binary, not in a browser.",
+        tool: "https://github.com/drsamonline/ziptastic"
+      };
+    }
+    if (startsWith(b, [0x28, 0xb5, 0x2f, 0xfd])) return { format: "zstd", label: "Zstandard", decodable: false, reason: "Zstandard has no browser decoder yet." };
+    if (startsWith(b, [0xfd, 0x37, 0x7a, 0x58, 0x5a, 0x00])) return { format: "xz", label: "XZ", decodable: false, reason: "XZ needs an LZMA2 decoder the browser does not provide." };
+    if (startsWith(b, [0x42, 0x5a, 0x68])) return { format: "bzip2", label: "bzip2", decodable: false, reason: "bzip2 is not available in the browser." };
+    if (startsWith(b, [0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c])) return { format: "7z", label: "7-Zip", decodable: false, reason: "7-Zip is not available in the browser." };
+    if (startsWith(b, [0x52, 0x61, 0x72, 0x21, 0x1a, 0x07])) return { format: "rar", label: "RAR", decodable: false, reason: "RAR is not available in the browser." };
+    if (b.length >= 262 && startsWith(b, [0x75, 0x73, 0x74, 0x61, 0x72], 257)) {
+      return { format: "tar", label: "TAR archive", decodable: true };
+    }
+    return { format: "unknown", label: "Not an archive SMLZ recognises", decodable: false, reason: "No ZIP, TAR, GZIP or DEFLATE signature at the start of this file." };
+  }
+  A.detect = detect;
+
+  /* ------------------------------------------------------------- zip reader */
+
+  function u16(b, o) { return b[o] | (b[o + 1] << 8); }
+  function u32(b, o) { return (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0; }
+  function u64(b, o) {
+    return u32(b, o) + u32(b, o + 4) * 0x100000000;
+  }
+
+  function findEOCD(b) {
+    var start = Math.max(0, b.length - 66000);
+    for (var i = b.length - 22; i >= start; i--) {
+      if (b[i] === 0x50 && b[i + 1] === 0x4b && b[i + 2] === 0x05 && b[i + 3] === 0x06) return i;
+    }
+    return -1;
+  }
+
+  function readExtra(extra, wanted) {
+    var p = 0;
+    while (p + 4 <= extra.length) {
+      var id = u16(extra, p), len = u16(extra, p + 2);
+      if (id === wanted) return extra.subarray(p + 4, p + 4 + len);
+      p += 4 + len;
+    }
+    return null;
+  }
+
+  function decodeEntryName(bytes, flags) {
+    if (flags & 0x0800) return textOf(bytes);
+    /* Not flagged UTF-8. Most real archives are still UTF-8; fall back to latin1
+       rather than throwing, and never lose the name entirely. */
+    try {
+      var asUtf8 = textOf(bytes);
+      if (!/\uFFFD/.test(asUtf8)) return asUtf8;
+    } catch (e) { /* fall through */ }
+    var out = "", i;
+    for (i = 0; i < bytes.length; i++) out += String.fromCharCode(bytes[i]);
+    return out;
+  }
+
+  /* Reads the central directory: names, sizes and CRCs without touching file data. */
+  function zipList(input) {
+    var b = toBytes(input);
+    var eocd = findEOCD(b);
+    if (eocd < 0) throw new Error("This ZIP has no end-of-central-directory record. It is truncated or not a ZIP.");
+
+    var count = u16(b, eocd + 10);
+    var cdSize = u32(b, eocd + 12);
+    var cdOffset = u32(b, eocd + 16);
+    var comment = "";
+
+    /* ZIP64: the fields above are 0xFFFF/0xFFFFFFFF when the real values are larger. */
+    if (count === 0xffff || cdOffset === 0xffffffff || cdSize === 0xffffffff) {
+      var locator = eocd - 20;
+      if (locator >= 0 && u32(b, locator) === 0x07064b50) {
+        var z64 = u64(b, locator + 8);
+        if (u32(b, z64) === 0x06064b50) {
+          count = u64(b, z64 + 32);
+          cdSize = u64(b, z64 + 40);
+          cdOffset = u64(b, z64 + 48);
+        }
+      }
+    }
+    if (cdOffset + cdSize > b.length) {
+      throw new Error("This ZIP's directory points past the end of the file. It is truncated.");
+    }
+
+    var entries = [], p = cdOffset, i;
+    for (i = 0; i < count && p + 46 <= b.length; i++) {
+      if (u32(b, p) !== 0x02014b50) break;
+      var flags = u16(b, p + 8);
+      var method = u16(b, p + 10);
+      var time = u16(b, p + 12);
+      var date = u16(b, p + 14);
+      var crc = u32(b, p + 16);
+      var compSize = u32(b, p + 20);
+      var size = u32(b, p + 24);
+      var nameLen = u16(b, p + 28);
+      var extraLen = u16(b, p + 30);
+      var commentLen = u16(b, p + 32);
+      var localOffset = u32(b, p + 42);
+      var nameBytes = b.subarray(p + 46, p + 46 + nameLen);
+      var extra = b.subarray(p + 46 + nameLen, p + 46 + nameLen + extraLen);
+
+      if (compSize === 0xffffffff || size === 0xffffffff || localOffset === 0xffffffff) {
+        var z = readExtra(extra, 0x0001);
+        if (z) {
+          var zp = 0;
+          if (size === 0xffffffff) { size = u64(z, zp); zp += 8; }
+          if (compSize === 0xffffffff) { compSize = u64(z, zp); zp += 8; }
+          if (localOffset === 0xffffffff) { localOffset = u64(z, zp); zp += 8; }
+        }
+      }
+
+      var name = decodeEntryName(nameBytes, flags);
+      entries.push({
+        name: name,
+        dir: /\/$/.test(name),
+        method: method,
+        encrypted: !!(flags & 0x0001),
+        crc: crc,
+        compSize: compSize,
+        size: size,
+        localOffset: localOffset,
+        date: dosToDate(date, time)
+      });
+      p += 46 + nameLen + extraLen + commentLen;
+    }
+    if (!entries.length) throw new Error("This ZIP contains no entries.");
+    A._lastComment = comment;
+    return entries;
+  }
+  A.zipList = zipList;
+
+  function dosToDate(date, time) {
+    var year = ((date >> 9) & 0x7f) + 1980;
+    var month = ((date >> 5) & 0x0f) - 1;
+    var day = date & 0x1f;
+    var hours = (time >> 11) & 0x1f;
+    var minutes = (time >> 5) & 0x3f;
+    var seconds = (time & 0x1f) * 2;
+    if (month < 0 || day < 1) return null;
+    return new Date(year, month, day, hours, minutes, seconds);
+  }
+
+  /* Extracts one entry, checking its CRC. A mismatch is reported, never hidden. */
+  function zipEntryData(input, entry) {
+    var b = toBytes(input);
+    if (entry.encrypted) {
+      return Promise.reject(new Error("This entry is password-protected, and SMLZ does not take passwords."));
+    }
+    var lo = entry.localOffset;
+    if (lo + 30 > b.length || u32(b, lo) !== 0x04034b50) {
+      return Promise.reject(new Error("The local header for " + entry.name + " is missing or corrupt."));
+    }
+    var nameLen = u16(b, lo + 26);
+    var extraLen = u16(b, lo + 28);
+    var start = lo + 30 + nameLen + extraLen;
+    var raw = b.subarray(start, start + entry.compSize);
+    if (raw.length < entry.compSize) {
+      return Promise.reject(new Error(entry.name + " is shorter than its header claims. The archive is truncated."));
+    }
+
+    var ready;
+    if (entry.method === 0) ready = Promise.resolve(raw);
+    else if (entry.method === 8) {
+      ready = A.inflateRaw(raw).catch(function () {
+        throw new Error(entry.name + " could not be inflated — its compressed data is damaged.");
+      });
+    } else return Promise.reject(new Error(entry.name + " uses ZIP compression method " + entry.method + ", which SMLZ cannot read."));
+
+    return ready.then(function (data) {
+      if (entry.crc && crc32(data) !== entry.crc) {
+        throw new Error(entry.name + " failed its CRC check — the data is damaged.");
+      }
+      return data;
+    });
+  }
+  A.zipEntryData = zipEntryData;
+
+  /* ------------------------------------------------------------- tar reader */
+
+  function tarText(header, start, end) {
+    var slice = header.subarray(start, end), stop = slice.length, i;
+    for (i = 0; i < slice.length; i++) if (slice[i] === 0) { stop = i; break; }
+    return textOf(slice.subarray(0, stop));
+  }
+
+  function tarRead(input) {
+    var b = toBytes(input);
+    var entries = [], offset = 0, longName = null, pax = null;
+
+    while (offset + 512 <= b.length) {
+      var header = b.subarray(offset, offset + 512);
+      var empty = true, i;
+      for (i = 0; i < 512; i++) if (header[i] !== 0) { empty = false; break; }
+      if (empty) break;
+
+      var name = tarText(header, 0, 100);
+      var sizeText = tarText(header, 124, 136).trim();
+      if (!/^[0-7]+$/.test(sizeText) && sizeText !== "") {
+        throw new Error("This TAR header has an unreadable size field. The archive is damaged.");
+      }
+      var size = sizeText ? parseInt(sizeText, 8) : 0;
+      var mode = parseInt(tarText(header, 100, 108).trim() || "0", 8) || 0o644;
+      var mtime = parseInt(tarText(header, 136, 148).trim() || "0", 8) || 0;
+      var type = String.fromCharCode(header[156]) || "0";
+      var prefix = tarText(header, 345, 500);
+      var checksum = parseInt(tarText(header, 148, 156).trim(), 8);
+      var sum = 0;
+      for (i = 0; i < 512; i++) sum += (i >= 148 && i < 156) ? 32 : header[i];
+      if (checksum && sum !== checksum) {
+        throw new Error("This TAR archive fails its header checksum. It is damaged or not a TAR.");
+      }
+
+      var fullName = prefix ? prefix + "/" + name : name;
+      var dataStart = offset + 512;
+      var dataEnd = dataStart + size;
+      if (dataEnd > b.length) throw new Error("This TAR archive is truncated: " + fullName + " runs past the end of the file.");
+      var payload = b.subarray(dataStart, dataEnd);
+
+      if (type === "L") {                       /* GNU long name */
+        longName = textOf(payload).replace(/\0+$/, "");
+      } else if (type === "x" || type === "g") { /* PAX extended header */
+        var paxText = textOf(payload), lines = paxText.split("\n");
+        pax = pax || {};
+        lines.forEach(function (line) {
+          var m = /^\d+ ([^=]+)=(.*)$/.exec(line);
+          if (m) pax[m[1]] = m[2];
+        });
+      } else {
+        if (longName) { fullName = longName; longName = null; }
+        if (pax && pax.path) fullName = pax.path;
+        if (pax && pax.size && !size) size = parseInt(pax.size, 10) || 0;
+        if (type === "0" || type === "\0" || type === "7") {
+          entries.push({
+            name: fullName,
+            size: size,
+            mode: mode,
+            mtime: mtime ? new Date(mtime * 1000) : null,
+            data: payload
+          });
+        }
+        pax = null;
+      }
+      offset = dataStart + Math.ceil(size / 512) * 512;
+    }
+    if (!entries.length) throw new Error("This TAR archive contains no regular files.");
+    return entries;
+  }
+  A.tarRead = tarRead;
+
+  /* ------------------------------------------------------------- tar writer */
+
+  function octal(view, offset, length, value) {
+    var text = Math.max(0, Math.floor(value)).toString(8);
+    text = text.length > length - 1 ? text.slice(-(length - 1)) : text;
+    text = "0".repeat(length - 1 - text.length) + text + "\0";
+    view.set(utf8(text).subarray(0, length), offset);
+  }
+
+  function writeString(view, offset, length, value) {
+    var bytes = utf8(value);
+    view.set(bytes.subarray(0, length), offset);
+  }
+
+  /* files: [{ name, data, mtime?: Date, mode?: number }] -> Uint8Array */
+  function tarWrite(files) {
+    var chunks = [], i;
+    for (i = 0; i < files.length; i++) {
+      var file = files[i];
+      var data = toBytes(file.data);
+      var name = file.name || ("file" + i);
+      var header = new Uint8Array(512);
+      var view = header;
+      var nameBytes = utf8(name);
+
+      var shortName = name, prefix = "";
+      if (nameBytes.length > 100) {
+        var cut = name.lastIndexOf("/");
+        if (cut < 1 || utf8(name.slice(0, cut)).length > 155 || utf8(name.slice(cut + 1)).length > 100) {
+          throw new Error(name + " is too long for a TAR header. Rename it, or use ZIP.");
+        }
+        prefix = name.slice(0, cut);
+        shortName = name.slice(cut + 1);
+      }
+
+      writeString(view, 0, 100, shortName);
+      octal(view, 100, 8, file.mode || 0o644);
+      octal(view, 108, 8, 0);
+      octal(view, 116, 8, 0);
+      octal(view, 124, 12, data.length);
+      octal(view, 136, 12, file.mtime ? Math.floor(file.mtime.getTime() / 1000) : Math.floor(Date.now() / 1000));
+      header.fill(32, 148, 156);
+      writeString(view, 156, 1, "0");
+      writeString(view, 257, 6, "ustar\0");
+      writeString(view, 263, 2, "00");
+      writeString(view, 265, 32, "user");
+      writeString(view, 297, 32, "group");
+      writeString(view, 345, 155, prefix);
+
+      var sum = 0, k;
+      for (k = 0; k < 512; k++) sum += header[k];
+      writeString(view, 148, 8, sum.toString(8).padStart(6, "0") + "\0 ");
+
+      chunks.push(header, data);
+      var padding = (512 - (data.length % 512)) % 512;
+      if (padding) chunks.push(new Uint8Array(padding));
+    }
+    chunks.push(new Uint8Array(1024));
+    return concat(chunks);
+  }
+  A.tarWrite = tarWrite;
+
+  /* ----------------------------------------------------------- gzip reader */
+
+  /* Reads the gzip header: the original name (FNAME) and the mtime it carries,
+     so a .gz gives back the file it was made from instead of "file.gz". */
+  function gzipInfo(input) {
+    var b = toBytes(input);
+    if (b.length < 18 || b[0] !== 0x1f || b[1] !== 0x8b) throw new Error("This is not a GZIP stream.");
+    var flags = b[3];
+    var mtime = u32(b, 4);
+    var p = 10, name = "", comment = "";
+
+    if (flags & 0x04) p += 2 + u16(b, p);                        /* FEXTRA */
+    if (flags & 0x08) {                                          /* FNAME */
+      var start = p;
+      while (p < b.length && b[p] !== 0) p++;
+      name = decodeEntryName(b.subarray(start, p), 0x0800);
+      p++;
+    }
+    if (flags & 0x10) {                                          /* FCOMMENT */
+      var cStart = p;
+      while (p < b.length && b[p] !== 0) p++;
+      comment = textOf(b.subarray(cStart, p));
+      p++;
+    }
+    if (flags & 0x02) p += 2;                                    /* FHCRC */
+    return {
+      name: name,
+      comment: comment,
+      mtime: mtime ? new Date(mtime * 1000) : null,
+      headerSize: p
+    };
+  }
+  A.gzipInfo = gzipInfo;
+
+  /* A gzip stream that remembers the file it came from. The platform's gzip
+     writes a bare header, so `report.csv.gz` unpacks to nothing in particular;
+     this one stores the name, which gzipInfo above then reads back. */
+  function gzipNamed(name, data, mtime) {
+    var payload = toBytes(data);
+    var nameBytes = utf8(String(name || "").slice(0, 255));
+    var header = new Uint8Array(10 + nameBytes.length + 1);
+    header.set([0x1f, 0x8b, 0x08, 0x08], 0);            /* magic, deflate, FNAME */
+    var when = mtime ? Math.floor(mtime.getTime() / 1000) : Math.floor(Date.now() / 1000);
+    new DataView(header.buffer).setUint32(4, when >>> 0, true);
+    header[8] = 0x00;                                    /* XFL */
+    header[9] = 0x03;                                    /* OS: Unix */
+    header.set(nameBytes, 10);                           /* name, then the zero already there */
+
+    var trailer = new Uint8Array(8);
+    var view = new DataView(trailer.buffer);
+    view.setUint32(0, crc32(payload), true);
+    view.setUint32(4, payload.length >>> 0, true);
+
+    return A.deflateRaw(payload).then(function (deflated) {
+      return concat([header, deflated, trailer]);
+    });
+  }
+  A.gzipNamed = gzipNamed;
+
+  /* --------------------------------------------------------- one entry point */
+
+  /* Opens whatever this is, and hands back uniform entries:
+     { path, size, getBytes() -> Promise<Uint8Array>, crc? } */
+  function open(input) {
+    var b = toBytes(input);
+    var kind = detect(b);
+
+    if (kind.format === "zip") {
+      var list = zipList(b);
+      var files = list.filter(function (e) { return !e.dir && !/\/$/.test(e.name); });
+      if (!files.length) throw new Error("This ZIP contains no files, only folders.");
+      return Promise.resolve({
+        kind: "archive",
+        format: "zip",
+        entries: files.map(function (e) {
+          return {
+            path: e.name,
+            size: e.size,
+            crc: e.crc,
+            mtime: e.date,
+            getBytes: function () { return zipEntryData(b, e); }
+          };
+        })
+      });
+    }
+
+    if (kind.format === "tar") {
+      var tarEntries = tarRead(b);
+      return Promise.resolve({
+        kind: "archive",
+        format: "tar",
+        entries: tarEntries.map(function (e) {
+          return {
+            path: e.name,
+            size: e.size,
+            crc: crc32(e.data),
+            mtime: e.mtime,
+            getBytes: function () { return Promise.resolve(e.data); }
+          };
+        })
+      });
+    }
+
+    if (kind.format === "gzip") {
+      var info = gzipInfo(b);
+      return A.gunzip(b).then(function (inner) {
+        /* A .tar.gz is a TAR wearing a gzip coat: look inside before deciding. */
+        if (detect(inner).format === "tar") {
+          return open(inner).then(function (result) {
+            result.format = "tar.gz";
+            return result;
+          });
+        }
+        var name = info.name || "";
+        return {
+          kind: "single",
+          format: "gzip",
+          entries: [{
+            path: name || "decompressed",
+            size: inner.length,
+            crc: crc32(inner),
+            mtime: info.mtime,
+            getBytes: function () { return Promise.resolve(inner); }
+          }]
+        };
+      });
+    }
+
+    if (kind.format === "empty") return Promise.reject(new Error("That file is empty."));
+
+    /* Last resort: a bare DEFLATE stream has no header to sniff. Try it zlib-wrapped
+       first, then raw — the two differ only in a two-byte wrapper. */
+    return A.inflate(b).catch(function () { return A.inflateRaw(b); }).then(function (inner) {
+      return {
+        kind: "single",
+        format: "deflate",
+        entries: [{
+          path: "decompressed",
+          size: inner.length,
+          crc: crc32(inner),
+          mtime: null,
+          getBytes: function () { return Promise.resolve(inner); }
+        }]
+      };
+    }, function () {
+      var error = new Error(kind.reason || (kind.label + " is not a format SMLZ can unpack."));
+      error.format = kind.format;
+      error.tool = kind.tool;
+      throw error;
+    });
+  }
+  A.open = open;
+
+  /* ---------------------------------------------------------------- helpers */
+
+  /* A path that cannot escape the folder it is unpacked into. */
+  function safePath(name) {
+    var cleaned = String(name == null ? "" : name)
+      .replace(/\\/g, "/")
+      .replace(/^[a-zA-Z]:/, "")
+      .split("/")
+      .filter(function (part) {
+        return part && part !== "." && part !== "..";
+      })
+      .join("/")
+      .replace(/[\u0000-\u001f]/g, "");
+    return cleaned || "file";
+  }
+  A.safePath = safePath;
+
+  function baseName(path) {
+    var parts = safePath(path).split("/");
+    return parts[parts.length - 1] || "file";
+  }
+  A.baseName = baseName;
+
+  function uniqueName(name, taken) {
+    if (!taken.has(name.toLowerCase())) { taken.add(name.toLowerCase()); return name; }
+    var dot = name.lastIndexOf("."), base = dot > 0 ? name.slice(0, dot) : name, ext = dot > 0 ? name.slice(dot) : "";
+    var n = 2;
+    while (taken.has((base + " (" + n + ")" + ext).toLowerCase())) n++;
+    var next = base + " (" + n + ")" + ext;
+    taken.add(next.toLowerCase());
+    return next;
+  }
+  A.uniqueName = uniqueName;
+
+  /* Formats that are already compressed. Packing them again buys nothing — the
+     point ziptastic makes with measurements rather than opinion. */
+  var PACKED = {
+    zip: "ZIP", gz: "GZIP", tgz: "TAR.GZ", bz2: "bzip2", xz: "XZ", zst: "Zstandard",
+    "7z": "7-Zip", rar: "RAR", br: "Brotli", jpg: "JPEG", jpeg: "JPEG", png: "PNG",
+    gif: "GIF", webp: "WebP", avif: "AVIF", heic: "HEIC", mp3: "MP3", m4a: "AAC",
+    ogg: "Ogg", opus: "Opus", mp4: "MP4", m4v: "MP4", mov: "QuickTime", mkv: "Matroska",
+    webm: "WebM", docx: "DOCX", xlsx: "XLSX", pptx: "PPTX", odp: "ODP", jar: "JAR",
+    apk: "APK", epub: "EPUB", woff: "WOFF", woff2: "WOFF2", dr: "ziptastic .dr"
+  };
+
+  function advice(name, size) {
+    var ext = String(name || "").split(".").pop().toLowerCase();
+    var packed = PACKED[ext];
+    if (packed) {
+      return {
+        packed: true,
+        note: packed + " is already compressed — packing it again adds a header and saves nothing."
+      };
+    }
+    if (size != null && size < 200) {
+      return { packed: false, note: "Under 200 bytes: the archive header may be larger than the saving." };
+    }
+    return { packed: false, note: "" };
+  }
+  A.advice = advice;
+
+  /* ------------------------------------------------------------- sha-256 */
+
+  function sha256(input) {
+    var bytes = toBytes(input);
+    var subtle = G.crypto && G.crypto.subtle;
+    if (!subtle) return Promise.resolve(null);
+    return subtle.digest("SHA-256", bytes).then(function (buffer) {
+      var view = new Uint8Array(buffer), hex = "", i;
+      for (i = 0; i < view.length; i++) hex += view[i].toString(16).padStart(2, "0");
+      return hex;
+    }, function () { return null; });
+  }
+  A.sha256 = sha256;
+
+  A.human = function (n) {
+    if (n == null) return "—";
+    if (n < 1024) return n + " B";
+    var units = ["KB", "MB", "GB", "TB"], size = n / 1024, i = 0;
+    while (size >= 1024 && i < units.length - 1) { size /= 1024; i++; }
+    return (size < 10 ? size.toFixed(1) : Math.round(size)) + " " + units[i];
+  };
+
+  A.bytes = { toBytes: toBytes, utf8: utf8, textOf: textOf, concat: concat };
+
+  return A;
+});

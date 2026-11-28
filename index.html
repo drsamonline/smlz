@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
+  <meta name="description" content="Pack, compress and unpack ZIP, TAR, TAR.GZ, GZIP and DEFLATE in the browser. No upload, no account, no CDN — nothing leaves your device.">
+  <title>SMLZ — less file, more room</title>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="styles.css">
+  <script src="vendor/export-kit.js" defer></script>
+  <script src="archive.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+
+<body>
+  <header class="bar">
+    <div class="wrap">
+      <a class="brand" href="./" aria-label="SMLZ home">
+        <span class="mark">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" aria-hidden="true">
+            <path d="M7 3.75h7l4 4v12.5H7a2 2 0 0 1-2-2v-12.5a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+            <path d="M14 4v4h4M9 12h6m-6 3h6m-6 3h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          </svg>
+        </span>
+        <span class="name">smlz<span>.</span></span>
+      </a>
+      <nav aria-label="Project links">
+        <button id="themeToggle" class="icon-btn" type="button" aria-label="Switch between light and dark" title="Light or dark">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 3v2m0 14v2M5 12H3m18 0h-2M6.3 6.3 4.9 4.9m14.2 14.2-1.4-1.4M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+            <circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.7" />
+          </svg>
+        </button>
+        <button id="downloadProject" class="btn btn-ghost" type="button">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 4v11m0 0 4-4m-4 4-4-4M5 17v2h14v-2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span class="label">Project ZIP</span>
+        </button>
+        <a class="btn btn-ghost" href="https://github.com/drsamonline/smlz" target="_blank" rel="noreferrer">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 .9a11.1 11.1 0 0 0-3.51 21.63c.55.1.76-.24.76-.53v-2.08c-3.1.68-3.76-1.32-3.76-1.32-.5-1.3-1.24-1.64-1.24-1.64-1.02-.7.08-.69.08-.69 1.13.08 1.72 1.16 1.72 1.16 1 .1.72 2.12 3.92 1.48.1-.73.4-1.22.7-1.5-2.48-.28-5.08-1.24-5.08-5.52 0-1.22.44-2.22 1.16-3-.12-.29-.5-1.42.11-2.96 0 0 .95-.3 3.05 1.15a10.6 10.6 0 0 1 5.55 0c2.12-1.44 3.06-1.15 3.06-1.15.61 1.54.23 2.67.11 2.96.72.78 1.16 1.78 1.16 3 0 4.29-2.61 5.24-5.1 5.52.4.35.75 1.02.75 2.06V22c0 .29.2.64.77.53A11.1 11.1 0 0 0 12 .9Z" />
+          </svg>
+          <span class="label">GitHub</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <span class="eyebrow"><i></i> quick · private · free</span>
+      <h1>Less file. More <em>room.</em></h1>
+      <p class="lead">Pack and unpack ZIP, TAR, TAR.GZ, GZIP and DEFLATE right here. Nothing is uploaded, and the page loads nothing after it arrives.</p>
+    </section>
+
+    <section class="panel" aria-label="File compressor">
+      <div class="tabs" role="group" aria-label="Choose a file task">
+        <button id="compressMode" class="tab" type="button" aria-pressed="true">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 4v11m0 0 4-4m-4 4-4-4M5 17v2h14v-2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          Compress
+        </button>
+        <button id="extractMode" class="tab" type="button" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 20V9m0 0 4 4m-4-4-4 4M5 7V5h14v2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          Unpack
+        </button>
+      </div>
+
+      <div id="dropzone" class="drop" role="button" tabindex="0" aria-label="Choose files or drop them here">
+        <input id="fileInput" class="sr-only" type="file" multiple aria-label="Choose files to compress">
+        <div class="glyph">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14.5v3A2.5 2.5 0 0 0 7.5 20h9a2.5 2.5 0 0 0 2.5-2.5v-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </div>
+        <h2 id="dropTitle">Drop files to compress</h2>
+        <p class="sub" id="dropSubtitle">or <b>browse to choose</b></p>
+
+        <div class="options" id="compressOptions">
+          <label class="field">Format
+            <select id="archiveFormat">
+              <option value="ZIP">ZIP archive</option>
+              <option value="TAR">TAR archive</option>
+              <option value="TAR.GZ">TAR.GZ archive</option>
+              <option value="GZIP">GZIP stream (.gz)</option>
+              <option value="DEFLATE">DEFLATE stream (.deflate)</option>
+            </select>
+          </label>
+          <label class="field" id="zipSettings">ZIP method
+            <select id="zipMethod">
+              <option value="DEFLATE">Deflate (compressed)</option>
+              <option value="STORE">Store (no compression)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="badges" id="fileTypeBadges">
+          <span>zip · tar · tar.gz · gzip · deflate</span>
+          <span>100 MB each · 300 MB total</span>
+        </div>
+      </div>
+
+      <div id="workspace" class="workspace" hidden aria-live="polite">
+        <header>
+          <div>
+            <h2>Your files <span id="fileCount"></span></h2>
+            <p class="hint" id="workspaceHint">Files will be bundled into one ZIP archive.</p>
+          </div>
+          <button id="addMore" class="link-btn" type="button">+ Add more</button>
+        </header>
+
+        <div id="fileList" class="rows"></div>
+
+        <div class="actions">
+          <div class="total">
+            <div class="k" id="totalLabel">Total selected</div>
+            <div class="v" id="totalSize">0 B</div>
+          </div>
+          <div class="buttons">
+            <button id="mainBtn" class="btn btn-primary" type="button" disabled>
+              <svg id="buttonIcon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M12 4v11m0 0 4-4m-4 4-4-4M5 17v2h14v-2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <span id="buttonText">Compress &amp; download</span>
+            </button>
+            <button id="secondBtn" class="btn btn-ghost" type="button" hidden>Download as ZIP</button>
+          </div>
+        </div>
+
+        <div id="stats" class="stats" hidden>
+          <div>
+            <div class="k">Output</div>
+            <div class="v" id="resultSize"></div>
+          </div>
+          <div>
+            <div class="k">Saved</div>
+            <div class="v good" id="savedAmount"></div>
+          </div>
+          <div class="meter">
+            <div class="line"><span>Share of the original</span><span id="ratioText"></span></div>
+            <div class="track"><div class="fill" id="ratioBar"></div></div>
+          </div>
+        </div>
+
+        <div id="report" class="report" hidden>
+          <h3 id="reportTitle">What came out</h3>
+          <p id="reportNote"></p>
+          <dl id="reportList"></dl>
+        </div>
+
+        <div id="progressWrap" class="progress" hidden>
+          <div class="track"><div class="fill" id="progressBar"></div></div>
+          <p id="statusText" role="status"></p>
+        </div>
+      </div>
+
+      <p id="message" class="message" role="alert" hidden></p>
+    </section>
+
+    <section class="cards" aria-label="Why SMLZ">
+      <article class="card">
+        <span class="ico">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 3 5 6v5c0 4.5 3 8.1 7 10 4-1.9 7-5.5 7-10V6l-7-3Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" />
+            <path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </span>
+        <div>
+          <h3>Private by construction</h3>
+          <p>Files are read in this tab and never sent anywhere. The page has no analytics and no CDN to call.</p>
+        </div>
+      </article>
+      <article class="card">
+        <span class="ico">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M13.5 2.8 5 13h6l-.5 8.2L19 11h-6l.5-8.2Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+          </svg>
+        </span>
+        <div>
+          <h3>Checked, not assumed</h3>
+          <p>Every entry's CRC-32 is verified as it comes out, and you can take a SHA-256 manifest with the files.</p>
+        </div>
+      </article>
+      <article class="card">
+        <span class="ico">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M4 7.5h16M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+            <path d="M8 12h3m2 0h3m-8 4h8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+          </svg>
+        </span>
+        <div>
+          <h3>Folder shapes kept</h3>
+          <p>Unpacking keeps the folder structure, and a path that tries to climb out of it is refused.</p>
+        </div>
+      </article>
+    </section>
+
+    <section class="section" aria-labelledby="honest">
+      <h2 id="honest">What this does, and what it doesn't</h2>
+      <p class="lead">A compressor is only useful if it is clear about its edges. This one names the formats it cannot open instead of failing quietly.</p>
+      <div class="sheet">
+        <table>
+          <thead>
+            <tr><th scope="col">Format</th><th scope="col">Pack</th><th scope="col">Unpack</th><th scope="col">Notes</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>ZIP</td><td class="yes">Yes</td><td class="yes">Yes</td><td>Deflate or store, per file. Names keep their folders; UTF-8 names survive.</td></tr>
+            <tr><td>TAR</td><td class="yes">Yes</td><td class="yes">Yes</td><td>ustar, with long paths split into prefix and name.</td></tr>
+            <tr><td>TAR.GZ</td><td class="yes">Yes</td><td class="yes">Yes</td><td>Reads back as the files inside, not as one blob.</td></tr>
+            <tr><td>GZIP</td><td class="yes">Yes</td><td class="yes">Yes</td><td>The stream carries the original file name, so <code>report.csv.gz</code> unpacks to <code>report.csv</code>.</td></tr>
+            <tr><td>DEFLATE</td><td class="yes">Yes</td><td class="yes">Yes</td><td>Wrapped or raw, both read.</td></tr>
+            <tr><td>7Z · RAR · XZ · ZSTD · bzip2</td><td class="no">No</td><td class="no">No</td><td>Named and refused, with no half-read output.</td></tr>
+            <tr><td>CHCE (<code>.dr</code>)</td><td class="no">No</td><td class="no">No</td><td>The ziptastic format needs its native engine — <a href="https://github.com/drsamonline/ziptastic">ziptastic</a>. SMLZ recognises the magic and says so.</td></tr>
+            <tr><td>Password-protected ZIP</td><td class="no">No</td><td class="no">No</td><td>SMLZ takes no passwords, so it will not ask for one.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="horizon">
+      <h2 id="horizon">On the horizon</h2>
+      <p class="lead">Not here yet, and not pretended otherwise. Each of these needs a codec the browser does not ship.</p>
+      <div class="chips">
+        <span class="soon">7Z</span><span class="soon">RAR</span><span class="soon">CAB</span>
+        <span class="soon">LZH</span><span class="soon">CPIO</span><span class="soon">XAR</span>
+        <span class="soon">ZSTD</span><span class="soon">BROTLI</span><span class="soon">XZ</span>
+        <span class="soon">BZIP2</span><span class="soon">LZ4</span><span class="soon">SNAPPY</span>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>smlz · © 2026 Dr Sohil Momin · part of the Forge system</span>
+      <nav aria-label="Footer links">
+        <a href="https://github.com/drsamonline/smlz">GitHub</a>
+        <a href="https://github.com/drsamonline/ziptastic">ziptastic</a>
+        <a href="https://drsamonline.github.io/">All projects</a>
+        <a href="mailto:sohilmomin2000@gmail.com">Email</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+
+</html>

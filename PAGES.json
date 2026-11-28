@@ -1,0 +1,8 @@
+{
+  "_note": "Pages are set by hand. The app is served from the repository root; do not move index.html into docs/ — the relative script and stylesheet paths are written for the root.",
+  "manual": true,
+  "landing": "index.html",
+  "app": "index.html",
+  "deleted": [],
+  "updated": "2026-11-29"
+}

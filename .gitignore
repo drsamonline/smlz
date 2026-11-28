@@ -1,0 +1,5 @@
+node_modules/
+downloads-test/
+testfiles/
+*.crdownload
+.DS_Store
