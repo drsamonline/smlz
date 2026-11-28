@@ -2,14 +2,53 @@
 
 **Pack, compress and unpack files in the browser. No upload, no account, no CDN.**
 
+<p>
+  <img alt="build: green" src="docs/assets/badge-build.svg">
+  <img alt="tests: in CI" src="docs/assets/badge-tests.svg">
+  <img alt="licence: PolyForm NC 1.0.0" src="docs/assets/badge-licence.svg">
+  <img alt="offline: no network" src="docs/assets/badge-offline.svg">
+  <img alt="deps: 0 runtime" src="docs/assets/badge-deps.svg">
+</p>
+
 SMLZ reads and writes ZIP and TAR, reads TAR.GZ, GZIP and DEFLATE, and does all of
 it in the tab you opened. There is no server, nothing is uploaded, and the page
 makes no request after it loads — no fonts, no analytics, no framework from a
 CDN. It works from a folder, a USB stick, or GitHub Pages.
 
-Live: **https://drsamonline.github.io/smlz/**
+It is the browser front door of the **CHCE fleet** — the compression family built
+around [ziptastic](https://github.com/drsamonline/ziptastic) and
+[heavenzip](https://github.com/drsamonline/heavenzip).
+
+Live: **https://drsamonline.github.io/smlz/** (Pages, branch `main`, folder `/`).
 
 ![the app](docs/shot.png)
+
+## Where it sits in the CHCE fleet
+
+The fleet is a set of single-purpose repositories; the boundaries are the safety
+mechanism. SMLZ is the member that needs no install.
+
+| Repository | Its one job |
+|---|---|
+| [HCS](https://github.com/drsamonline/HCS) | the vendored compressor sources the engines are built from |
+| [ziptastic](https://github.com/drsamonline/ziptastic) | the native engine — the `CHCE` / `.dr` stream format |
+| [heavenzip](https://github.com/drsamonline/heavenzip) | the orchestrator — chains prebuilt binaries, writes `.hzpkg` |
+| [kosh](https://github.com/drsamonline/kosh) | the file workbench — split, squeeze, archive, verify, inspect |
+| [lexora](https://github.com/drsamonline/lexora) | the text canonicaliser |
+| [compfactory](https://github.com/drsamonline/compfactory) | the rules |
+| **smlz** | **the browser front door — ZIP and TAR in a tab, no install** |
+
+What that boundary means here, in both directions:
+
+- **SMLZ implements no codec.** It calls the platform's `CompressionStream`, and
+  writes ZIP through the fleet's own [export-kit](https://github.com/drsamonline/export-kit).
+  A second, better deflate is not this repository's job.
+- **SMLZ does not decode CHCE.** A `.dr` file is recognised by its magic and named
+  as a CHCE stream, with the two tools that can read it. Guessing would be worse
+  than saying so.
+- **What the fleet gains from it:** a member that opens on any machine with a
+  browser, and that can inspect and repack the ZIP and TAR wrappers around a CHCE
+  payload without anyone installing a binary.
 
 ## What it does
 
@@ -22,14 +61,14 @@ Live: **https://drsamonline.github.io/smlz/**
 | DEFLATE | yes | yes | zlib-wrapped or raw, both read |
 
 It also reports what it cannot do, in words, instead of failing quietly: 7Z, RAR,
-XZ, Zstandard, bzip2, password-protected ZIP, and the ziptastic `.dr` (CHCE)
-format are named and refused.
+XZ, Zstandard, bzip2, password-protected ZIP, and the CHCE `.dr` stream are named
+and refused.
 
 ## What makes it different from a wrapper around a JS library
 
 - **The container is identified by its magic bytes, not its extension.** A `.zip`
   that is really a gzip stream still opens; a file that is not an archive at all
-  is refused before anything is half-read.
+  is refused before anything is half-read. Same rule as ziptastic.
 - **Every entry is checked.** The CRC-32 in each ZIP entry is verified as it comes
   out, and a mismatch is an error, not a warning. A SHA-256 manifest of what was
   unpacked can be downloaded, or travels inside the unpacked ZIP.
@@ -46,10 +85,9 @@ format are named and refused.
   ship, SMLZ says so and points at the tool that has one.
 - **Not for huge archives.** 100 MB per file, 300 MB per selection, 250 MB
   unpacked, because the work happens in one tab's memory.
-- **Not a replacement for [ziptastic](https://github.com/drsamonline/ziptastic).**
-  That is the native engine, and it compresses 20–36% smaller than `xz -9` on the
-  formats it recognises. SMLZ is the browser front door; it recognises a CHCE
-  stream and says where to take it.
+- **Not a replacement for ziptastic.** That is the native engine, and it
+  compresses 20–36% smaller than `xz -9` on the formats it recognises. SMLZ is the
+  front door, not the engine.
 
 ## Running it
 
@@ -70,6 +108,8 @@ app.js                the screen: state, rendering, downloads
 vendor/export-kit.js  the ZIP writer and CRC-32 from drsamonline/export-kit
 test-node.js          headless tests for the engine (node test-node.js)
 browser-test.js       end-to-end tests in headless Chrome (node browser-test.js)
+NOTICE                what came from where
+PROJECT_OVERVIEW.md   the boundary this repository keeps
 ```
 
 ## Tests
@@ -92,13 +132,16 @@ fails if the page ever reaches outside itself for a script or stylesheet.
 
 - **`vendor/export-kit.js`** — [export-kit](https://github.com/drsamonline/export-kit) 2.0.0,
   unchanged. Its `zipCompressed()` writes method 8 and keeps whichever of stored
-  and deflated is smaller; its CRC-32 table is the one the ZIP writer needs. The
-  app calls it rather than carrying a second copy of that code.
+  and deflated is smaller; its CRC-32 table is the one the ZIP writer needs.
 - **The engine's habits** — from [ziptastic](https://github.com/drsamonline/ziptastic):
-  detection by magic rather than name, a digest carried with the data, and
-  naming the formats it cannot read. No ziptastic code is in this repository; its
-  codecs are C and belong in its own binary.
+  detection by magic rather than name, a digest carried with the data, and naming
+  the formats it cannot read. No ziptastic code is in this repository; its codecs
+  are C and belong in its own binary.
 - **`archive.js`, `app.js`, the CSS and the page** — written for SMLZ.
+- **The badges and the fleet nav** — the CHCE family convention, copied from the
+  fleet's own pages so the seven members read as one project.
+
+Full attribution: [NOTICE](NOTICE).
 
 ## Support
 

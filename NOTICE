@@ -1,0 +1,45 @@
+# NOTICE
+
+smlz — the browser front door of the CHCE fleet.
+
+Required Notice: Copyright 2026 Dr Sohil Momin
+
+## Code in this repository
+
+| Path | Origin | Terms |
+|---|---|---|
+| `index.html`, `styles.css`, `theme.css`, `app.js` | written for smlz | PolyForm Noncommercial 1.0.0 |
+| `archive.js` | written for smlz | PolyForm Noncommercial 1.0.0 |
+| `vendor/export-kit.js` | [drsamonline/export-kit](https://github.com/drsamonline/export-kit) 2.0.0, vendored unchanged | PolyForm Noncommercial 1.0.0, © 2026 Dr Sohil Momin |
+| `docs/assets/badge-*.svg`, the fleet nav | the CHCE family's own convention, copied from the fleet's pages | PolyForm Noncommercial 1.0.0 |
+
+`vendor/export-kit.js` is the fleet's one ZIP writer. It is vendored rather than
+reimplemented so that two members of the fleet cannot disagree about how a ZIP is
+written.
+
+## Code that is not in this repository
+
+- **ziptastic** ([drsamonline/ziptastic](https://github.com/drsamonline/ziptastic)) — the
+  native CHCE engine. **No ziptastic code is present here.** Three of its design
+  habits are followed, and named as such in `archive.js`: identify a container by
+  its magic bytes rather than its name, carry a digest with the data, and name the
+  formats that cannot be read instead of failing quietly.
+- **heavenzip** ([drsamonline/heavenzip](https://github.com/drsamonline/heavenzip)) — the
+  orchestrator. Not used, not linked, not spawned. A `.hzpkg` file is not something
+  smlz opens; it is named as such.
+- **the platform** — `CompressionStream`, `DecompressionStream` and `crypto.subtle`
+  are the browser's, and do the compression and the digests. Nothing is bundled
+  for them.
+
+## Trade marks
+
+The CHCE name, the `.dr` and `.hzpkg` formats, and the names of the fleet's
+members belong to their repositories. This repository refers to them so that a
+reader can find them; it does not claim to implement them.
+
+## Formats
+
+ZIP (APPNOTE 6.3.x), TAR (POSIX ustar, GNU long names, PAX extended headers) and
+GZIP (RFC 1952) are specified by their published standards. DEFLATE is RFC 1951.
+
+Contact: Dr Sohil Momin — sohilmomin2000@gmail.com

@@ -1,0 +1,9 @@
+# Keep the pinned action SHAs and the workflow's Node version current. There are no
+# runtime dependencies to watch: the app is four files and one vendored kit.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 3
