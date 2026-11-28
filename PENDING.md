@@ -55,7 +55,7 @@
 | S40 | Filter, sort and an entry counter over the entry list | `browser-test.js` "the entry list can be filtered" |
 | S41 | A running job can be stopped, and says so | `browser-test.js` "a running job can be stopped" |
 | S42 | Per-entry method shown in the row | `app.js` `entryRow`; method exposed by `open()` |
-| S43 | Browser job in CI (puppeteer-core against the runner's Chrome) | `.github/workflows/test.yml` job `browser` |
+| S43 | Browser job in CI (puppeteer-core against the runner's Chrome) | run `46183207657`: engine, interop and browser all success |
 | S44 | Interop job: python's zipfile/tarfile/gzip both ways | `test-interop.js`, 5 checks |
 | S45 | `tools/badges.py` — the tests badge derived from a real run, `--check` in CI | `python3 tools/badges.py --check` → 25 passed |
 | S46 | `AGENT_PROMPT.md` — the rules and the loop | repo tree |
@@ -81,7 +81,6 @@
 |---|---|---|
 | L01 | An OG image (`docs/assets/og.png`) to go with the favicon | a shared link currently shows no card |
 | L02 | A weekly link-check over the fleet nav | eight hand-maintained navs will rot |
-| L03 | `smlz` in the README's own test table for the browser job once it has run green in CI | the row should point at a real run, not an intention |
 
 ## 4. Enhancements — engine
 
@@ -170,3 +169,4 @@
 | 2026-11-29 | `node test-interop.js` | 5 passed, 0 failed |
 | 2026-11-29 | `python3 tools/badges.py --check` | badge matches: 25 passed |
 | 2026-11-29 | `python3 tools/build_pending.py --check` | current |
+| 2026-11-29 | CI run `46183207657` on `059abd1` | engine, interop, browser: all success |

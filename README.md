@@ -135,6 +135,13 @@ refused, the gzip name header, path containment, and the digest.
 opens it with the engine, unpacks it again, and checks the manifest. It also
 fails if the page ever reaches outside itself for a script or stylesheet.
 
+`test-interop.js` puts the engine against python's `zipfile`, `tarfile` and
+`gzip` in both directions — a reader that only agrees with its own writer proves
+nothing.
+
+CI runs all three as separate jobs (`engine`, `interop`, `browser`), and fails if
+the tests badge or the pending page has drifted from its source.
+
 ## Where the code came from
 
 - **`vendor/export-kit.js`** — [export-kit](https://github.com/drsamonline/export-kit) 2.0.0,
