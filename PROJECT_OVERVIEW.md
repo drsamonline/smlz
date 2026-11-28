@@ -61,4 +61,5 @@ installing anything. smlz is for the second person.
 - [kosh](https://github.com/drsamonline/kosh) — the file workbench
 - [lexora](https://github.com/drsamonline/lexora) — the text canonicaliser
 - [compfactory](https://github.com/drsamonline/compfactory) — the rules
+- [a2z](https://github.com/drsamonline/a2z) — the CHCE reader: it opens the `.dr` this page hands on
 - [export-kit](https://github.com/drsamonline/export-kit) — the ZIP writer this repository vendors
