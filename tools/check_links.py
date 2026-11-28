@@ -174,6 +174,10 @@ def check_fleet(from_dir: str | None, offline: bool) -> list[str]:
 
     known = known_missing()
     for url, repo in sorted(seen.items()):
+        if not url.startswith(("http://", "https://")):
+            # A relative link inside a nav is internal to that repository; the
+            # internal pass above already checks smlz's own.
+            continue
         finding = check_external(url)
         if not finding:
             continue
