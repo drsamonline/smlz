@@ -1,0 +1,76 @@
+# Changelog
+
+Every release, what it changed, and what it cost. Newest first.
+
+## 1.1.0 — 2026-11-29
+
+The documentation pass: one ledger, one rendered page, and the links that make
+them findable.
+
+### Added
+
+- `PENDING.md` — the ledger: shipped (with the evidence for each row), blocked on
+  the owner, queued, and every enhancement proposed, with an effort and a value.
+- `docs/pending.html` — the ledger as a page, in the family's shape, with the
+  fleet nav. Generated, never hand-edited.
+- `tools/build_pending.py` — the renderer, stdlib only. `--check` fails when the
+  page and the ledger disagree, so CI refuses a stale page.
+- `CHANGELOG.md` — this file.
+- Links to the pending page from the app's footer, the fleet nav's "This
+  repository" list, and the README.
+
+### Changed
+
+- CI now also runs the pending-page check, so a ledger edit without a re-render
+  fails the build rather than shipping a page that lies.
+
+## 1.0.0 — 2026-11-28
+
+The first version: a self-contained archive app, rebuilt on the platform's own
+codec.
+
+### Added
+
+- `archive.js` — the engine. Container detection by magic bytes; ZIP read (store
+  and deflate, ZIP64 central directory, UTF-8 names) and write; TAR read and
+  write (ustar, prefix splitting, GNU long names, PAX); TAR.GZ; GZIP read and a
+  writer that stores the original file name in the header; DEFLATE, wrapped or
+  raw; CRC-32 per entry; SHA-256 digests.
+- CHCE `.dr` recognised by its magic and refused by name, pointing at ziptastic
+  and heavenzip.
+- Path containment, duplicate numbering, and size ceilings (100 MB per file,
+  300 MB per selection, 250 MB unpacked).
+- A SHA-256 manifest, downloadable or packed inside the unpacked ZIP.
+- `vendor/export-kit.js` 2.0.0 — the fleet's one ZIP writer, vendored unchanged.
+- `test-node.js` (20 checks) and `browser-test.js` (8 checks in headless Chrome).
+- `README.md`, `LICENSE` (PolyForm Noncommercial 1.0.0), `PRIVACY.md`,
+  `SECURITY.md`, `NOTICE`, `PROJECT_OVERVIEW.md`, `VERSION`, `PAGES.json`,
+  `.nojekyll`, `.github/FUNDING.yml`, `.github/dependabot.yml`, CI.
+
+### Fixed, from the build this replaced
+
+- `styles.css` was linked and never shipped, so every load 404'd.
+- `/theme.css`, `/styles.css` and `/app.js` were absolute paths, which break a
+  Pages project site.
+- Unpacking flattened the folder structure and lost every path.
+- "Download individually" fired every file at once, which browsers block.
+- The compression-level selector could not work without JSZip; it is gone rather
+  than left lying.
+
+### Removed
+
+- Tailwind CSS, JSZip and the Google Fonts import — three network dependencies in
+  an app whose promise is that nothing leaves the device.
+
+## 1.0.0-fleet — 2026-11-28
+
+### Added
+
+- The CHCE fleet nav, the badge set in `docs/assets/`, and `docs/404.html`.
+- `smlz` in the fleet nav of HCS, ziptastic, heavenzip, kosh, lexora and
+  compfactory, and in `catalogue.json` under `chce`.
+
+### Fixed elsewhere
+
+- kosh's tests badge said 114 while pytest collects 132; redrawn with kosh's own
+  `tools/badges.py`.

@@ -33,3 +33,7 @@ jobs:
           node --check archive.js
           node --check app.js
           node --check vendor/export-kit.js
+      - name: The pending page matches the ledger
+        # A page that can drift from its source is a page that will. This fails the
+        # build rather than shipping a ledger that disagrees with itself.
+        run: python3 tools/build_pending.py --check
