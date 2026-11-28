@@ -8,6 +8,15 @@
   <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
   <meta name="description" content="Pack, compress and unpack ZIP, TAR, TAR.GZ, GZIP and DEFLATE in the browser. No upload, no account, no CDN — nothing leaves your device.">
   <title>SMLZ — less file, more room</title>
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="smlz">
+  <meta property="og:title" content="SMLZ — less file, more room">
+  <meta property="og:description" content="Pack and unpack ZIP, TAR, TAR.GZ, GZIP and DEFLATE in the browser. No upload, no account, no CDN.">
+  <meta property="og:url" content="https://drsamonline.github.io/smlz/">
+  <meta property="og:image" content="https://drsamonline.github.io/smlz/docs/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="styles.css">
@@ -72,6 +81,13 @@
           </svg>
           Unpack
         </button>
+        <button id="verifyMode" class="tab" type="button" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 3 5 6v5c0 4.5 3 8.1 7 10 4-1.9 7-5.5 7-10V6l-7-3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+            <path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          Verify
+        </button>
       </div>
 
       <div id="dropzone" class="drop" role="button" tabindex="0" aria-label="Choose files or drop them here">
@@ -131,6 +147,9 @@
               <option value="size">Largest first</option>
               <option value="size-asc">Smallest first</option>
             </select>
+          </label>
+          <label class="field" id="passwordWrap" hidden>Password
+            <input id="password" type="password" autocomplete="off" spellcheck="false" aria-label="Password for the encrypted entries">
           </label>
           <span id="filterCount" class="count" aria-live="polite"></span>
         </div>

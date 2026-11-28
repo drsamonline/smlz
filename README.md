@@ -62,10 +62,17 @@ What that boundary means here, in both directions:
 | TAR.GZ | yes | yes | Unpacks to the files inside, not to one blob |
 | GZIP | yes | yes | The stream carries the original name, so `report.csv.gz` comes back as `report.csv` |
 | DEFLATE | yes | yes | zlib-wrapped or raw, both read |
+| Encrypted ZIP | no | yes | AES-256/192/128 (WinZip AE-1/AE-2) and traditional ZipCrypto |
 
 It also reports what it cannot do, in words, instead of failing quietly: 7Z, RAR,
-XZ, Zstandard, bzip2, password-protected ZIP, and the CHCE `.dr` stream are named
+XZ, Zstandard, bzip2, CAB, cpio, LZH, ISO 9660 and the CHCE `.dr` stream are named
 and refused.
+
+Three modes: **Compress**, **Unpack**, and **Verify** — drop a manifest and the
+files that came out with it, and every SHA-256 is recomputed and compared.
+
+Measured, not claimed: `docs/FINDINGS.md` holds the ratio and time this engine
+achieves on a generated corpus, written by `node tools/bench.js`.
 
 ## What makes it different from a wrapper around a JS library
 

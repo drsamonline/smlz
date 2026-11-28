@@ -2,6 +2,38 @@
 
 Every release, what it changed, and what it cost. Newest first.
 
+## 1.3.0 — 2026-11-29
+
+Encrypted archives, a third mode, and the first measured numbers.
+
+### Added
+
+- **Password ZIP.** AES-256 (WinZip AE-2), AES-192 and AES-128 (AE-1) are
+  decrypted in the tab, and so is traditional ZipCrypto. The AES block cipher is
+  implemented here — the platform's AES-CTR increments big-endian and WinZip's
+  counts little-endian, so it cannot be borrowed — and it is checked against the
+  published FIPS-197 vectors.
+- **Verify mode.** Drop the `smlz-manifest.json` and the files that came with it;
+  every digest is recomputed and compared, and a changed or missing file is named.
+- **`tools/bench.js`** and **`docs/FINDINGS.md`**: text compresses to 11–24%,
+  noise and already-compressed data to 100.0%, measured on a generated corpus so
+  the sizes reproduce anywhere.
+- **`docs/assets/og.png`** with og:/twitter: tags on the app and the ledger.
+- **`tests/fixtures.js`** — the archives other tools wrote, shared by both suites.
+
+### Changed
+
+- The entry row marks an encrypted entry with `aes-256` or `zipcrypto` instead of
+  its raw method number.
+- A refusal for an encrypted entry says which entry and asks for the password,
+  rather than declaring the format unsupported.
+
+### Fixed
+
+- The app dropped the `encrypted` flag when it built its own entry model, so the
+  password field never appeared even though the engine knew the archive was
+  encrypted. Caught by the new browser check.
+
 ## 1.2.0 — 2026-11-29
 
 The working pass: the engine checks its own output, the entry list became usable,

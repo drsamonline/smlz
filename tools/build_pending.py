@@ -184,6 +184,12 @@ def build() -> str:
 <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
 <meta name="description" content="The smlz ledger: what shipped, what is blocked, what is left, and every enhancement proposed for the browser front door of the CHCE fleet.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Pending — smlz">
+<meta property="og:description" content="What shipped, what is blocked, what is left, and every enhancement proposed.">
+<meta property="og:url" content="https://drsamonline.github.io/smlz/pending.html">
+<meta property="og:image" content="https://drsamonline.github.io/smlz/docs/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
 <title>Pending — smlz</title>
 <style>{STYLE}</style>
 <script>

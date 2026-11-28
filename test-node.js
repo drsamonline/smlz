@@ -11,6 +11,7 @@
 const assert = require("assert");
 const Archive = require("./archive.js");
 const Export = require("./vendor/export-kit.js");
+const { AES256_ZIP, AES128_ZIP, ZIPC_ZIP } = require("./tests/fixtures.js");
 
 let passed = 0;
 const failures = [];
@@ -362,6 +363,53 @@ function textOf(bytes) {
       try { Archive.tarRead(sample); } catch (error) { assert.ok(error instanceof Error); }
     }
     assert.strictEqual(settled, samples.length);
+  });
+
+  /* Encrypted ZIPs, written by two other tools and carried here as bytes so the
+     suite needs nothing installed: pyzipper wrote the AES pair (WinZip AE-1 and
+     AE-2), Info-ZIP wrote the traditional one. Password, all three:
+     "correct horse". */
+  await test("the AES block cipher matches the published FIPS-197 vectors", () => {
+    const key128 = Uint8Array.from({ length: 16 }, (_, i) => i);
+    const key256 = Uint8Array.from({ length: 32 }, (_, i) => i);
+    const block = Uint8Array.from([0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77,
+                                   0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff]);
+    const hex = bytes => Buffer.from(bytes).toString("hex");
+    assert.strictEqual(hex(Archive._aesEncryptBlock(block, key128)), "69c4e0d86a7b0430d8cdb78070b4c55a");
+    assert.strictEqual(hex(Archive._aesEncryptBlock(block, key256)), "8ea2b7ca516745bfeafc49904b496089");
+  });
+
+  await test("an AES-256 ZIP written by pyzipper opens with its password", async () => {
+    const opened = await Archive.open(new Uint8Array(AES256_ZIP));
+    assert.deepStrictEqual(opened.entries.map(e => e.path), ["secret/note.txt", "plain.bin"]);
+    assert.strictEqual(opened.entries[0].encrypted, true);
+    assert.strictEqual(opened.entries[0].aes, 3);
+    const body = textOf(await opened.entries[0].getBytes("correct horse"));
+    assert.strictEqual(body, "encrypted with AES-256\n");
+    const plain = await opened.entries[1].getBytes("correct horse");
+    assert.strictEqual(plain.length, 64);
+    assert.strictEqual(plain[63], 63);
+  });
+
+  await test("an AES-128 ZIP (AE-1) opens the same way", async () => {
+    const opened = await Archive.open(new Uint8Array(AES128_ZIP));
+    assert.strictEqual(opened.entries[0].aes, 1);
+    assert.strictEqual(textOf(await opened.entries[0].getBytes("correct horse")), "encrypted with AES-128\n");
+  });
+
+  await test("a traditional ZipCrypto ZIP written by Info-ZIP opens", async () => {
+    const opened = await Archive.open(new Uint8Array(ZIPC_ZIP));
+    assert.strictEqual(opened.entries[0].encrypted, true);
+    assert.strictEqual(opened.entries[0].aes, null);
+    assert.strictEqual(textOf(await opened.entries[0].getBytes("correct horse")), "zipcrypto secret\n");
+  });
+
+  await test("a wrong password, or none, is refused in words", async () => {
+    for (const bytes of [AES256_ZIP, AES128_ZIP, ZIPC_ZIP]) {
+      const opened = await Archive.open(new Uint8Array(bytes));
+      await assert.rejects(opened.entries[0].getBytes(), /password-protected/);
+      await assert.rejects(opened.entries[0].getBytes("wrong horse"), /did not open/);
+    }
   });
 
   await test("human sizes read the way people say them", () => {

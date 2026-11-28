@@ -792,3 +792,16 @@ footer a:hover { color: var(--primary); }
   font-size: 13px;
   color: var(--muted);
 }
+
+.field input[type="password"] {
+  width: 12ch;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.row .note.ok { color: var(--success); border-color: color-mix(in srgb, var(--success) 40%, transparent); }
+.row .note.bad { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, transparent); }

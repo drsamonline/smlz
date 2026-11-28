@@ -4,7 +4,7 @@
 |---|---|
 | Repository | https://github.com/drsamonline/smlz |
 | This page, rendered | https://drsamonline.github.io/smlz/pending.html (needs Pages enabled — see B01) |
-| Version | 1.2.0 |
+| Version | 1.3.0 |
 | Owner | Dr Sohil Momin — sohilmomin2000@gmail.com |
 | Updated | 2026-11-29 |
 | Rule | A row is only in **Shipped** with a command or a commit behind it. Everything else is a claim, and claims live in the other sections. |
@@ -61,6 +61,11 @@
 | S46 | `AGENT_PROMPT.md` — the rules and the loop | repo tree |
 | S47 | `docs/ADR/ADR-0001-licence.md` | repo tree |
 | S48 | `favicon.svg`, `robots.txt`, `sitemap.xml` | repo tree; favicon linked in `index.html` |
+| S49 | Password ZIP: AES-256 (AE-2), AES-192, AES-128 (AE-1) and traditional ZipCrypto, decrypted in the tab | `test-node.js` FIPS-197 vectors + pyzipper/Info-ZIP fixtures; `browser-test.js` "an encrypted ZIP asks for its password" |
+| S50 | Verify mode: a manifest plus the files, every digest checked | `test-node.js` manifest checks; `browser-test.js` "verify mode checks files against a manifest" |
+| S51 | `tools/bench.js` and `docs/FINDINGS.md` — measured ratio and time on a generated corpus | the table in `docs/FINDINGS.md` is written by the script |
+| S52 | Social card `docs/assets/og.png` with og:/twitter: tags on both pages | `index.html`, generator template |
+| S53 | `tests/fixtures.js` — archives from other tools, shared by both suites | `test-node.js`, `browser-test.js` both require it |
 
 ## 2. Blocked on the owner
 
@@ -79,7 +84,6 @@
 
 | ID | Item | Why |
 |---|---|---|
-| L01 | An OG image (`docs/assets/og.png`) to go with the favicon | a shared link currently shows no card |
 | L02 | A weekly link-check over the fleet nav | eight hand-maintained navs will rot |
 
 ## 4. Enhancements — engine
@@ -87,7 +91,6 @@
 | ID | Enhancement | Why it matters | Effort | Value | Gate |
 |---|---|---|---|---|---|
 | E01 | ZIP64 writing (current writer is 32-bit) | archives over 4 GiB or 65,535 entries silently cannot be produced | M | High | none |
-| E03 | Password ZIP support (AE-1/AE-2 via WebCrypto PBKDF2 + AES-CTR) | the single most requested archive feature; no dependency needed | L | High | none |
 | E04 | Preserve Unix mode and external attributes | round-tripping a tar/zip tree loses permissions | S | Med | none |
 | E05 | TAR: write GNU long-name (`L`) entries instead of the 155/100 split | long paths currently throw | S | Med | none |
 | E07 | Multi-member GZIP (`cat a.gz b.gz`) | only the first member is read today | M | Med | none |
@@ -106,7 +109,6 @@
 | ID | Enhancement | Why it matters | Effort | Value | Gate |
 |---|---|---|---|---|---|
 | E23 | Rename and reorder before packing | folder packing now keeps paths (S38), but a file still cannot be renamed | M | Med | none |
-| E24 | Manifest verify mode: drop a manifest + files, check SHA-256s | a manifest is written and self-checked on write (S34), but a pasted one cannot be checked against files | M | High | none |
 | E27 | Streaming extraction past 250 MB via File System Access API | removes the memory ceiling | L | High | none |
 | E28 | PWA: manifest + service worker, installable and offline | the family ships installable apps elsewhere | M | Med | none |
 | E29 | Keyboard shortcuts (open, run, clear, escape) | keyboard users | S | Med | none |
@@ -170,3 +172,6 @@
 | 2026-11-29 | `python3 tools/badges.py --check` | badge matches: 25 passed |
 | 2026-11-29 | `python3 tools/build_pending.py --check` | current |
 | 2026-11-29 | CI run `46183207657` on `059abd1` | engine, interop, browser: all success |
+| 2026-11-29 | `node test-node.js` after this pass | 30 passed, 0 failed |
+| 2026-11-29 | `node browser-test.js` after this pass | 15 passed, 0 failed |
+| 2026-11-29 | `node tools/bench.js` | five corpus rows measured; table written into `docs/FINDINGS.md` |

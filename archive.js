@@ -168,6 +168,198 @@
   }
   A.detect = detect;
 
+  /* ------------------------------------------------------- AES, for ZIP only */
+
+  /* WinZip's AES entries are AES-CTR with a little-endian block counter. The
+     platform's AES-CTR increments big-endian, so it cannot be used directly —
+     and there is no AES-ECB to build a keystream from. What is needed is only
+     the block cipher, so this is the block cipher: encryption of a 16-byte
+     counter, nothing else. It is verified against a ZIP that pyzipper wrote. */
+
+  var SBOX = (function () {
+    var box = new Uint8Array(256), p = 1, q = 1;
+    do {
+      p = (p ^ (p << 1) ^ (p & 0x80 ? 0x1b : 0)) & 0xff;
+      q ^= q << 1; q ^= q << 2; q ^= q << 4; q &= 0xff;
+      if (q & 0x80) q ^= 0x09;
+      var x = q ^ ((q << 1) | (q >> 7)) ^ ((q << 2) | (q >> 6)) ^ ((q << 3) | (q >> 5)) ^ ((q << 4) | (q >> 4));
+      box[p] = (x ^ 0x63) & 0xff;
+    } while (p !== 1);
+    box[0] = 0x63;
+    return box;
+  })();
+
+  function xtime(b) { return ((b << 1) ^ (b & 0x80 ? 0x1b : 0)) & 0xff; }
+
+  function expandKey(key) {
+    var nk = key.length >> 2, rounds = nk + 6, total = 4 * (rounds + 1);
+    var w = new Uint8Array(total * 4);
+    w.set(key);
+    var rcon = 1;
+    for (var i = nk; i < total; i++) {
+      var t0 = w[(i - 1) * 4], t1 = w[(i - 1) * 4 + 1], t2 = w[(i - 1) * 4 + 2], t3 = w[(i - 1) * 4 + 3];
+      if (i % nk === 0) {
+        var swap = t0;
+        t0 = SBOX[t1] ^ rcon; t1 = SBOX[t2]; t2 = SBOX[t3]; t3 = SBOX[swap];
+        rcon = xtime(rcon);
+      } else if (nk > 6 && i % nk === 4) {
+        t0 = SBOX[t0]; t1 = SBOX[t1]; t2 = SBOX[t2]; t3 = SBOX[t3];
+      }
+      w[i * 4] = w[(i - nk) * 4] ^ t0;
+      w[i * 4 + 1] = w[(i - nk) * 4 + 1] ^ t1;
+      w[i * 4 + 2] = w[(i - nk) * 4 + 2] ^ t2;
+      w[i * 4 + 3] = w[(i - nk) * 4 + 3] ^ t3;
+    }
+    return { words: w, rounds: rounds };
+  }
+
+  function encryptBlock(input, schedule) {
+    var w = schedule.words, rounds = schedule.rounds;
+    var s = new Uint8Array(16);
+    var i, t, a0, a1, a2, a3;
+    for (i = 0; i < 16; i++) s[i] = input[i] ^ w[i];
+
+    for (var round = 1; round <= rounds; round++) {
+      /* SubBytes + ShiftRows, in column-major order (s[r + 4c]) */
+      for (i = 0; i < 16; i++) s[i] = SBOX[s[i]];
+      t = s[1]; s[1] = s[5]; s[5] = s[9]; s[9] = s[13]; s[13] = t;
+      t = s[2]; s[2] = s[10]; s[10] = t; t = s[6]; s[6] = s[14]; s[14] = t;
+      t = s[15]; s[15] = s[11]; s[11] = s[7]; s[7] = s[3]; s[3] = t;
+
+      if (round !== rounds) {
+        for (var c = 0; c < 4; c++) {
+          a0 = s[c * 4]; a1 = s[c * 4 + 1]; a2 = s[c * 4 + 2]; a3 = s[c * 4 + 3];
+          var all = a0 ^ a1 ^ a2 ^ a3;
+          s[c * 4] = a0 ^ all ^ xtime(a0 ^ a1);
+          s[c * 4 + 1] = a1 ^ all ^ xtime(a1 ^ a2);
+          s[c * 4 + 2] = a2 ^ all ^ xtime(a2 ^ a3);
+          s[c * 4 + 3] = a3 ^ all ^ xtime(a3 ^ a0);
+        }
+      }
+      for (i = 0; i < 16; i++) s[i] ^= w[round * 16 + i];
+    }
+    return s;
+  }
+
+  /* AES-CTR as WinZip defines it: counter starts at 1 and increments as a
+     little-endian 128-bit integer, one block at a time. */
+  function aesCtr(cipher, key, start) {
+    var schedule = expandKey(key);
+    var counter = new Uint8Array(16);
+    var value = start || 1, i;
+    for (i = 0; i < 16; i++) { counter[i] = value & 0xff; value = Math.floor(value / 256); }
+    var out = new Uint8Array(cipher.length);
+    for (var offset = 0; offset < cipher.length; offset += 16) {
+      var stream = encryptBlock(counter, schedule);
+      var n = Math.min(16, cipher.length - offset);
+      for (i = 0; i < n; i++) out[offset + i] = cipher[offset + i] ^ stream[i];
+      for (i = 0; i < 16; i++) { counter[i] = (counter[i] + 1) & 0xff; if (counter[i] !== 0) break; }
+    }
+    return out;
+  }
+
+  A._aesCtr = aesCtr;
+  /* Test hooks: the block cipher and its key schedule, so a published vector can
+     be checked rather than only a round trip through a ZIP. */
+  A._aesEncryptBlock = function (block, key) { return encryptBlock(block, expandKey(key)); };
+
+  /* ----------------------------------------------------- encrypted entries */
+
+  var SALT_BYTES = { 1: 8, 2: 12, 3: 16 };
+  var KEY_BYTES = { 1: 16, 2: 24, 3: 32 };
+
+  function subtle() {
+    var c = G.crypto && G.crypto.subtle;
+    if (!c) throw new Error("This browser cannot decrypt an encrypted ZIP: it has no Web Crypto. Serve the page over https or localhost.");
+    return c;
+  }
+
+  function deriveAesKeys(password, salt, keyLength) {
+    var c = subtle();
+    return c.importKey("raw", utf8(password), "PBKDF2", false, ["deriveBits"]).then(function (base) {
+      return c.deriveBits({ name: "PBKDF2", salt: salt, iterations: 1000, hash: "SHA-1" }, base, (keyLength * 2 + 2) * 8);
+    }).then(function (bits) {
+      var derived = new Uint8Array(bits);
+      return {
+        aesKey: derived.subarray(0, keyLength),
+        macKey: derived.subarray(keyLength, keyLength * 2),
+        verifier: derived.subarray(keyLength * 2, keyLength * 2 + 2)
+      };
+    });
+  }
+
+  function hmacSha1(key, data) {
+    var c = subtle();
+    return c.importKey("raw", key, { name: "HMAC", hash: "SHA-1" }, false, ["sign"]).then(function (k) {
+      return c.sign("HMAC", k, data);
+    }).then(function (signature) { return new Uint8Array(signature); });
+  }
+
+  function decryptAes(raw, entry, password) {
+    var aes = entry.aes;
+    var saltLength = SALT_BYTES[aes.strength] || 16;
+    var keyLength = KEY_BYTES[aes.strength] || 32;
+    if (raw.length < saltLength + 2 + 10) {
+      return Promise.reject(new Error(entry.name + " is shorter than an encrypted entry can be. The archive is damaged."));
+    }
+    var salt = raw.subarray(0, saltLength);
+    var verifier = raw.subarray(saltLength, saltLength + 2);
+    var body = raw.subarray(saltLength + 2, raw.length - 10);
+    var mac = raw.subarray(raw.length - 10);
+
+    return deriveAesKeys(password, salt, keyLength).then(function (keys) {
+      if (keys.verifier[0] !== verifier[0] || keys.verifier[1] !== verifier[1]) {
+        throw new Error("That password did not open " + entry.name + ".");
+      }
+      return hmacSha1(keys.macKey, body).then(function (expected) {
+        for (var i = 0; i < 10; i++) {
+          if (expected[i] !== mac[i]) {
+            throw new Error("That password did not open " + entry.name + ": the authentication code does not match.");
+          }
+        }
+        return aesCtr(body, keys.aesKey, 1);
+      });
+    });
+  }
+
+  /* Traditional ZipCrypto: three CRC-fed keys, one keystream byte per byte. */
+  function zipCryptoDecrypt(raw, entry, password) {
+    var keys = { k0: 0x12345678, k1: 0x23456789, k2: 0x34567890 };
+
+    function crcUpdate(crc, byte) {
+      return (CRC_TABLE[(crc ^ byte) & 0xff] ^ (crc >>> 8)) >>> 0;
+    }
+    function update(byte) {
+      keys.k0 = crcUpdate(keys.k0, byte);
+      /* 134775813 times a 32-bit value overflows a double, so the multiply is
+         done in 32-bit with Math.imul. Without this the keys drift after a few
+         bytes and only the check byte gives it away. */
+      keys.k1 = (Math.imul((keys.k1 + (keys.k0 & 0xff)) >>> 0, 134775813) + 1) >>> 0;
+      keys.k2 = crcUpdate(keys.k2, (keys.k1 >>> 24) & 0xff);
+    }
+    function nextByte() {
+      var temp = (keys.k2 | 2) & 0xffff;
+      return ((temp * (temp ^ 1)) >>> 8) & 0xff;
+    }
+
+    var pass = utf8(password), i;
+    for (i = 0; i < pass.length; i++) update(pass[i]);
+
+    var plain = new Uint8Array(raw.length);
+    for (i = 0; i < raw.length; i++) {
+      plain[i] = raw[i] ^ nextByte();
+      update(plain[i]);
+    }
+
+    /* The twelfth header byte is a check: the top byte of the CRC, or of the DOS
+       time when the entry carried a data descriptor. */
+    var check = (entry.flags & 0x0008) ? (entry.dosTime >>> 8) & 0xff : (entry.crc >>> 24) & 0xff;
+    if (raw.length < 12 || plain[11] !== check) {
+      throw new Error("That password did not open " + entry.name + ".");
+    }
+    return plain.subarray(12);
+  }
+
   /* ------------------------------------------------------------- zip reader */
 
   function u16(b, o) { return b[o] | (b[o + 1] << 8); }
@@ -276,10 +468,24 @@
       }
 
       var name = decodeEntryName(nameBytes, flags);
+      var aes = null;
+      var aesExtra = readExtra(extra, 0x9901);
+      if (aesExtra && aesExtra.length >= 7) {
+        /* WinZip's AES extra: version, "AE", strength (1/2/3), then the real method. */
+        aes = {
+          version: u16(aesExtra, 0),
+          vendor: String.fromCharCode(aesExtra[2], aesExtra[3]),
+          strength: aesExtra[4],
+          method: u16(aesExtra, 5)
+        };
+      }
       entries.push({
         name: name,
         dir: /\/$/.test(name),
         method: method,
+        flags: flags,
+        dosTime: time,
+        aes: aes,
         encrypted: !!(flags & 0x0001),
         crc: crc,
         compSize: compSize,
@@ -307,10 +513,10 @@
   }
 
   /* Extracts one entry, checking its CRC. A mismatch is reported, never hidden. */
-  function zipEntryData(input, entry) {
+  function zipEntryData(input, entry, password) {
     var b = toBytes(input);
-    if (entry.encrypted) {
-      return Promise.reject(new Error("This entry is password-protected, and SMLZ does not take passwords."));
+    if (entry.encrypted && !password) {
+      return Promise.reject(new Error(entry.name + " is password-protected. Enter the password to open it."));
     }
     var lo = entry.localOffset;
     if (lo + 30 > b.length || u32(b, lo) !== 0x04034b50) {
@@ -324,14 +530,27 @@
       return Promise.reject(new Error(entry.name + " is shorter than its header claims. The archive is truncated."));
     }
 
-    var ready;
-    if (entry.method === 0) ready = Promise.resolve(raw);
-    else if (entry.method === 8) {
-      ready = A.inflateRaw(raw).catch(function () {
-        throw new Error(entry.name + " could not be inflated — its compressed data is damaged.");
-      });
-    } else return Promise.reject(new Error(entry.name + " is stored with " + methodName(entry.method) +
-      ", which SMLZ cannot read. 7-Zip or kosh will open it."));
+    var method = entry.aes ? entry.aes.method : entry.method;
+    var payload;
+
+    if (entry.aes) {
+      payload = decryptAes(raw, entry, password);
+    } else if (entry.encrypted) {
+      payload = Promise.resolve().then(function () { return zipCryptoDecrypt(raw, entry, password); });
+    } else {
+      payload = Promise.resolve(raw);
+    }
+
+    var ready = payload.then(function (bytes) {
+      if (method === 0) return bytes;
+      if (method === 8) {
+        return A.inflateRaw(bytes).catch(function () {
+          throw new Error(entry.name + " could not be inflated — its compressed data is damaged.");
+        });
+      }
+      throw new Error(entry.name + " is stored with " + methodName(method) +
+        ", which SMLZ cannot read. 7-Zip or kosh will open it.");
+    });
 
     return ready.then(function (data) {
       if (entry.crc && crc32(data) !== entry.crc) {
@@ -574,8 +793,10 @@
             size: e.size,
             crc: e.crc,
             method: e.method,
+            encrypted: e.encrypted,
+            aes: e.aes ? e.aes.strength : null,
             mtime: e.date,
-            getBytes: function () { return zipEntryData(b, e); }
+            getBytes: function (password) { return zipEntryData(b, e, password); }
           };
         })
       });
@@ -692,6 +913,73 @@
     });
   }
   A.verifyArchive = verifyArchive;
+
+  /* ------------------------------------------------------- manifest checking */
+
+  /* A manifest is written when files are unpacked. This is the other direction:
+     given a manifest and the files, does each digest still hold? */
+  function parseManifest(input) {
+    var text = typeof input === "string" ? input : textOf(toBytes(input));
+    var data;
+    try {
+      data = JSON.parse(text);
+    } catch (error) {
+      throw new Error("That file is not JSON, so it cannot be an SMLZ manifest.");
+    }
+    if (!data || data.tool !== "smlz" || !Array.isArray(data.entries)) {
+      throw new Error('That JSON is not an SMLZ manifest: it needs "tool": "smlz" and an entries list.');
+    }
+    return data;
+  }
+  A.parseManifest = parseManifest;
+
+  function tailMatch(entryPath, fileName) {
+    var a = safePath(entryPath).toLowerCase();
+    var b = safePath(fileName).toLowerCase();
+    if (a === b) return true;
+    if (a.length > b.length) return a.slice(-(b.length + 1)) === "/" + b;
+    return b.slice(-(a.length + 1)) === "/" + a;
+  }
+
+  /* files: [{ name, data }] — what the reader actually has in hand. */
+  function verifyManifest(manifest, files) {
+    var results = [];
+    var used = new Set();
+
+    return manifest.entries.reduce(function (chain, entry) {
+      return chain.then(function () {
+        var match = null;
+        for (var i = 0; i < files.length; i++) {
+          if (used.has(i)) continue;
+          if (tailMatch(entry.path, files[i].name)) { match = files[i]; used.add(i); break; }
+        }
+        if (!match) {
+          results.push({ path: entry.path, state: "missing", detail: "no file of that name was chosen" });
+          return;
+        }
+        if (!entry.sha256) {
+          results.push({ path: entry.path, state: "no-digest", detail: "the manifest carries no SHA-256 for this entry" });
+          return;
+        }
+        return sha256(match.data).then(function (digest) {
+          if (digest === entry.sha256) {
+            results.push({ path: entry.path, state: "ok", detail: match.name });
+          } else {
+            results.push({ path: entry.path, state: "mismatch", detail: "digest differs from " + match.name });
+          }
+        });
+      });
+    }, Promise.resolve()).then(function () {
+      var counts = { ok: 0, mismatch: 0, missing: 0, "no-digest": 0 };
+      results.forEach(function (row) { counts[row.state] = (counts[row.state] || 0) + 1; });
+      return {
+        ok: counts.mismatch === 0 && counts.missing === 0 && counts["no-digest"] === 0,
+        counts: counts,
+        results: results
+      };
+    });
+  }
+  A.verifyManifest = verifyManifest;
 
   /* ---------------------------------------------------------------- helpers */
 

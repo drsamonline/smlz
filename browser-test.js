@@ -13,6 +13,7 @@ const path = require("path");
 const puppeteer = require("puppeteer-core");
 const crypto = require("crypto");
 const Archive = require("./archive.js");
+const { AES256_ZIP } = require("./tests/fixtures.js");
 
 const ROOT = __dirname;
 const DL = path.join(ROOT, "..", "downloads-test");
@@ -54,6 +55,7 @@ function reset(dir) {
   fs.writeFileSync(path.join(FILES, "notes.txt"), "smlz end to end\n".repeat(200));
   fs.writeFileSync(path.join(FILES, "table.csv"), "name,qty\nbolt,12\nnut,40\n".repeat(60));
   fs.writeFileSync(path.join(FILES, "empty-ish.txt"), "x");
+  fs.writeFileSync(path.join(FILES, "encrypted-aes256.zip"), AES256_ZIP);
 
   const browser = await puppeteer.launch({
     executablePath: process.env.CHROME_PATH || "/usr/local/bin/chromium",
@@ -252,6 +254,93 @@ function reset(dir) {
     const hiddenInExtract = await page.$eval("#addFolder", el => el.hidden);
     if (!hiddenInExtract) throw new Error("folder button offered in unpack mode");
     await page.click("#compressMode");
+  });
+
+  await check("an encrypted ZIP asks for its password and opens with it", async () => {
+    reset(DL);
+    await page.click("#extractMode");
+    const input = await page.$("#fileInput");
+    await input.uploadFile(path.join(FILES, "encrypted-aes256.zip"));
+    await page.waitForFunction(() => document.querySelectorAll("#fileList .row").length === 2, { timeout: 15000 });
+
+    const shown = await page.$eval("#passwordWrap", el => el.hidden);
+    if (shown) throw new Error("no password field appeared for an encrypted archive");
+
+    /* Without a password the run must stop and say so, not write half a file. */
+    await page.click("#mainBtn");
+    await page.waitForFunction(() => {
+      const box = document.getElementById("message");
+      return box && !box.hidden && /password/i.test(box.textContent);
+    }, { timeout: 15000 });
+
+    await page.type("#password", "correct horse");
+    await page.click("#mainBtn");
+    const file = await waitForFile(DL, /\.zip$/);
+    const opened = await Archive.open(new Uint8Array(fs.readFileSync(file)));
+    const note = opened.entries.find(e => e.path === "secret/note.txt");
+    const body = Buffer.from(await note.getBytes()).toString();
+    if (body !== "encrypted with AES-256\n") throw new Error("decrypted body: " + JSON.stringify(body));
+  });
+
+  await check("verify mode checks files against a manifest", async () => {
+    reset(DL);
+    /* Make a manifest the honest way: unpack something, then hand the result back. */
+    const source = path.join(FILES, "verify-source");
+    fs.mkdirSync(source, { recursive: true });
+    fs.writeFileSync(path.join(source, "alpha.txt"), "alpha\n");
+    fs.writeFileSync(path.join(source, "beta.txt"), "beta\n");
+    const tar = Archive.tarWrite([
+      { name: "alpha.txt", data: new TextEncoder().encode("alpha\n") },
+      { name: "beta.txt", data: new TextEncoder().encode("beta\n") }
+    ]);
+    fs.writeFileSync(path.join(FILES, "verify-source.tar"), Buffer.from(tar));
+
+    await page.click("#extractMode");
+    let input = await page.$("#fileInput");
+    await input.uploadFile(path.join(FILES, "verify-source.tar"));
+    await page.waitForFunction(() => document.querySelectorAll("#fileList .row").length === 2, { timeout: 15000 });
+    await page.click("#mainBtn");
+    const zipFile = await waitForFile(DL, /^smlz-unpacked\.zip$/);
+
+    /* Unpack that ZIP on disk, then verify the manifest against its files. */
+    const unpacked = path.join(FILES, "verify-unpacked");
+    fs.rmSync(unpacked, { recursive: true, force: true });
+    fs.mkdirSync(unpacked, { recursive: true });
+    const opened = await Archive.open(new Uint8Array(fs.readFileSync(zipFile)));
+    for (const entry of opened.entries) {
+      fs.writeFileSync(path.join(unpacked, Archive.baseName(entry.path)), Buffer.from(await entry.getBytes()));
+    }
+
+    await page.click("#verifyMode");
+    input = await page.$("#fileInput");
+    await input.uploadFile(
+      path.join(unpacked, "smlz-manifest.json"),
+      path.join(unpacked, "alpha.txt"),
+      path.join(unpacked, "beta.txt")
+    );
+    await page.waitForFunction(() => {
+      const box = document.getElementById("filterCount");
+      return box && /digest matched/.test(box.textContent);
+    }, { timeout: 20000 });
+
+    const chips = await page.$$eval("#fileList .row .note", els => els.map(el => el.textContent));
+    if (!chips.length || chips.some(c => c !== "matches")) throw new Error("chips: " + chips.join(","));
+
+    /* Now change one byte and check that it is caught. */
+    fs.writeFileSync(path.join(unpacked, "beta.txt"), "BETA\n");
+    await page.click("#verifyMode");
+    await page.click("#extractMode");
+    await page.click("#verifyMode");
+    input = await page.$("#fileInput");
+    await input.uploadFile(
+      path.join(unpacked, "smlz-manifest.json"),
+      path.join(unpacked, "alpha.txt"),
+      path.join(unpacked, "beta.txt")
+    );
+    await page.waitForFunction(() => {
+      const chips = [...document.querySelectorAll("#fileList .row .note")];
+      return chips.some(c => /mismatch/.test(c.textContent));
+    }, { timeout: 20000 });
   });
 
   await check("a file that is not an archive is refused in words", async () => {

@@ -35,6 +35,7 @@
     files: [],
     opened: null,
     selected: new Set(),
+    verified: null,
     filter: "",
     sort: "name",
     busy: false,
@@ -122,6 +123,7 @@
     state.files = [];
     state.opened = null;
     state.selected = new Set();
+    state.verified = null;
     state.filter = "";
     $("fileInput").value = "";
     $("folderInput").value = "";
@@ -149,34 +151,57 @@
 
   function draw() {
     var extracting = state.mode === "extract";
+    var verifying = state.mode === "verify";
     var format = $("archiveFormat").value;
 
-    $("compressMode").setAttribute("aria-pressed", String(!extracting));
+    $("compressMode").setAttribute("aria-pressed", String(state.mode === "compress"));
     $("extractMode").setAttribute("aria-pressed", String(extracting));
-    $("dropTitle").textContent = extracting ? "Drop archives to unpack" : "Drop files or a folder to compress";
-    $("dropSubtitle").innerHTML = 'or <b>browse to choose</b>';
-    $("compressOptions").hidden = extracting;
+    $("verifyMode").setAttribute("aria-pressed", String(verifying));
+    $("dropTitle").textContent = verifying
+      ? "Drop a manifest and the files it describes"
+      : extracting ? "Drop archives to unpack" : "Drop files or a folder to compress";
+    $("dropSubtitle").innerHTML = verifying
+      ? "the <b>smlz-manifest.json</b> plus what came out with it"
+      : 'or <b>browse to choose</b>';
+    $("compressOptions").hidden = state.mode !== "compress";
     $("zipSettings").hidden = format !== "ZIP";
-    $("fileTypeBadges").innerHTML = extracting
-      ? "<span>zip · tar · tar.gz · gzip · deflate</span><span>read on this device</span>"
-      : "<span>zip · tar · tar.gz · gzip · deflate</span><span>100 MB each · 300 MB total</span>";
+    $("fileTypeBadges").innerHTML = state.mode === "compress"
+      ? "<span>zip · tar · tar.gz · gzip · deflate</span><span>100 MB each · 300 MB total</span>"
+      : verifying
+        ? "<span>smlz-manifest.json</span><span>digests checked on this device</span>"
+        : "<span>zip · tar · tar.gz · gzip · deflate</span><span>read on this device</span>";
 
-    $("fileInput").multiple = extracting || !isSingleStream();
-    $("fileInput").setAttribute("aria-label", extracting ? "Choose archives to unpack" : "Choose files to compress");
-    $("folderInput").disabled = extracting || isSingleStream();
-    $("addFolder").hidden = extracting || isSingleStream();
+    $("fileInput").multiple = state.mode !== "compress" || !isSingleStream();
+    $("fileInput").setAttribute("aria-label",
+      verifying ? "Choose the manifest and the files" : extracting ? "Choose archives to unpack" : "Choose files to compress");
+    $("folderInput").disabled = state.mode !== "compress" || isSingleStream();
+    $("addFolder").hidden = state.mode !== "compress" || isSingleStream();
+    $("addMore").textContent = verifying ? "+ Add files" : "+ Add files";
 
-    var hasFiles = extracting ? !!(state.opened && state.opened.entries.length) : state.files.length > 0;
+    var hasFiles = verifying ? !!(state.verified || state.files.length)
+      : extracting ? !!(state.opened && state.opened.entries.length)
+      : state.files.length > 0;
     $("workspace").hidden = !hasFiles;
     $("filters").hidden = !extracting || !state.opened;
+    $("passwordWrap").hidden = !extracting || !state.opened ||
+      !state.opened.entries.some(function (entry) { return entry.encrypted; });
 
-    $("workspaceHint").textContent = extracting
-      ? (state.opened ? "What this archive holds. Nothing is written until you ask for it." : "Choose an archive to look inside it.")
-      : hintForFormat();
+    $("workspaceHint").textContent = verifying
+      ? (state.verified
+          ? "Each file was hashed here and compared with the digest in the manifest."
+          : "Choose the manifest and the files that came with it.")
+      : extracting
+        ? (state.opened ? "What this archive holds. Nothing is written until you ask for it." : "Choose an archive to look inside it.")
+        : hintForFormat();
 
-    $("totalLabel").textContent = extracting ? "Unpacked size" : "Total selected";
+    $("totalLabel").textContent = verifying ? "Files checked"
+      : extracting ? "Unpacked size" : "Total selected";
 
-    if (extracting) {
+    if (verifying) {
+      $("buttonText").textContent = "Choose files to verify";
+      $("mainBtn").disabled = state.busy;
+      $("secondBtn").hidden = true;
+    } else if (extracting) {
       var chosen = state.selected.size;
       var total = state.opened ? state.opened.entries.length : 0;
       $("buttonText").textContent = chosen === 0
@@ -212,6 +237,34 @@
   function drawRows() {
     var list = $("fileList");
     list.replaceChildren();
+
+    if (state.mode === "verify") {
+      if (!state.verified) {
+        $("fileCount").textContent = state.files.length ? "(" + state.files.length + ")" : "";
+        $("totalSize").textContent = "—";
+        $("filterCount").textContent = "";
+        return;
+      }
+      var rows = state.verified.result.results;
+      var counts = state.verified.result.counts;
+      $("fileCount").textContent = "(" + rows.length + ")";
+      $("totalSize").textContent = String(counts.ok) + " / " + rows.length;
+      $("filterCount").textContent = counts.mismatch || counts.missing
+        ? counts.mismatch + " changed, " + counts.missing + " missing"
+        : "every digest matched";
+      rows.forEach(function (row) {
+        var built = baseRow(row.path, tagFor(row.path));
+        var sub = document.createElement("small");
+        sub.textContent = row.detail || "";
+        built.what.append(sub);
+        var chip = document.createElement("span");
+        chip.className = "note " + (row.state === "ok" ? "ok" : "bad");
+        chip.textContent = row.state === "ok" ? "matches" : row.state;
+        built.node.append(chip);
+        list.append(built.node);
+      });
+      return;
+    }
 
     if (state.mode === "extract") {
       if (!state.opened) {
@@ -342,7 +395,12 @@
     num.textContent = fmt(entry.size);
     built.node.append(num);
 
-    if (entry.method != null) {
+    if (entry.encrypted) {
+      var lock = document.createElement("span");
+      lock.className = "note";
+      lock.textContent = entry.aes ? "aes-" + ({ 1: "128", 2: "192", 3: "256" }[entry.aes] || "256") : "zipcrypto";
+      built.node.append(lock);
+    } else if (entry.method != null) {
       var method = document.createElement("span");
       method.className = "note";
       method.textContent = A.methodName(entry.method).replace(/ \(method \d+\)$/, "");
@@ -362,6 +420,12 @@
     if (state.mode === "extract") {
       state.files = incoming.slice(0, 12);
       readArchives();
+      return;
+    }
+
+    if (state.mode === "verify") {
+      state.files = incoming.slice(0, 500);
+      readVerification();
       return;
     }
 
@@ -433,6 +497,8 @@
                 size: entry.size,
                 crc: entry.crc,
                 method: entry.method,
+                encrypted: entry.encrypted,
+                aes: entry.aes,
                 source: sources > 1 ? file.name : "",
                 getBytes: entry.getBytes
               });
@@ -476,6 +542,64 @@
       hideProgress();
       draw();
       showMessage(error.message, error.tool ? { href: error.tool, label: "Open ziptastic" } : null);
+    });
+  }
+
+  /* ---------------------------------------------------------------- verify */
+
+  function readVerification() {
+    if (!state.files.length) return;
+    state.busy = true;
+    state.cancelled = false;
+    state.verified = null;
+    $("cancelBtn").hidden = false;
+    draw();
+    progress(10, "Reading the files…");
+
+    Promise.all(state.files.map(function (file) {
+      return bytesOf(file).then(function (bytes) { return { name: packName(file), data: bytes }; });
+    })).then(function (list) {
+      var manifest = null, manifestIndex = -1;
+      for (var i = 0; i < list.length; i++) {
+        try {
+          manifest = A.parseManifest(list[i].data);
+          manifestIndex = i;
+          break;
+        } catch (error) { /* not this one */ }
+      }
+      if (!manifest) {
+        throw new Error("None of those files is an SMLZ manifest. Choose the smlz-manifest.json that came out with the unpack.");
+      }
+      var rest = list.filter(function (item, index) { return index !== manifestIndex; });
+      progress(40, "Hashing " + rest.length + (rest.length === 1 ? " file…" : " files…"));
+      return A.verifyManifest(manifest, rest).then(function (result) {
+        state.verified = {
+          result: result,
+          manifest: list[manifestIndex].name,
+          created: manifest.created || "",
+          format: manifest.format || ""
+        };
+        state.busy = false;
+        hideProgress();
+        draw();
+        var counts = result.counts;
+        showReport(result.ok ? "Every digest matches" : "Some files do not match", result.ok
+          ? "Each file was hashed here and compared with the digest the manifest recorded when it was unpacked."
+          : "A file whose digest differs has changed since it was unpacked, or is not the file the manifest describes.", [
+          ["manifest", list[manifestIndex].name],
+          ["recorded", manifest.created || "—"],
+          ["checked", String(result.results.length)],
+          ["matched", String(counts.ok)],
+          ["changed", String(counts.mismatch)],
+          ["missing", String(counts.missing)]
+        ], null);
+      });
+    }).catch(function (error) {
+      state.busy = false;
+      state.verified = null;
+      hideProgress();
+      draw();
+      showMessage(error.message || "Could not check those files.");
     });
   }
 
@@ -588,7 +712,7 @@
     chosen.forEach(function (entry, index) {
       chain = chain.then(function () {
         checkpoint();
-        return entry.getBytes().then(function (bytes) {
+        return entry.getBytes($("password").value || undefined).then(function (bytes) {
           var path = A.uniqueName(A.safePath(entry.path), taken);
           prepared.push({ path: path, bytes: bytes });
           return A.sha256(bytes).then(function (digest) {
@@ -739,6 +863,7 @@
 
   $("compressMode").addEventListener("click", function () { setMode("compress"); });
   $("extractMode").addEventListener("click", function () { setMode("extract"); });
+  $("verifyMode").addEventListener("click", function () { setMode("verify"); });
 
   $("archiveFormat").addEventListener("change", function () {
     if (isSingleStream() && state.files.length > 1) {
@@ -816,6 +941,10 @@
   document.addEventListener("drop", function (event) { event.preventDefault(); });
 
   $("mainBtn").addEventListener("click", function () {
+    if (state.mode === "verify") {
+      $("fileInput").click();
+      return;
+    }
     run(state.mode === "extract" ? unpack(false) : compress());
   });
 
