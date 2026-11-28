@@ -149,10 +149,22 @@
     if (startsWith(b, [0x42, 0x5a, 0x68])) return { format: "bzip2", label: "bzip2", decodable: false, reason: "bzip2 is not available in the browser." };
     if (startsWith(b, [0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c])) return { format: "7z", label: "7-Zip", decodable: false, reason: "7-Zip is not available in the browser." };
     if (startsWith(b, [0x52, 0x61, 0x72, 0x21, 0x1a, 0x07])) return { format: "rar", label: "RAR", decodable: false, reason: "RAR is not available in the browser." };
+    if (startsWith(b, [0x4d, 0x53, 0x43, 0x46])) return { format: "cab", label: "Microsoft Cabinet", decodable: false, reason: "CAB needs Microsoft's decoder; kosh opens it." };
+    if (startsWith(b, [0x21, 0x3c, 0x61, 0x72, 0x63, 0x68, 0x3e, 0x0a])) return { format: "ar", label: "ar archive (.deb)", decodable: false, reason: "ar is a container of members, not a compressed archive. kosh reads it." };
+    if (startsWith(b, [0x78, 0x61, 0x72, 0x21])) return { format: "xar", label: "XAR archive", decodable: false, reason: "XAR needs Apple's decoder. kosh reads it." };
+    if (startsWith(b, [0x30, 0x37, 0x30, 0x37, 0x30, 0x31]) || startsWith(b, [0x30, 0x37, 0x30, 0x37, 0x30, 0x37])) {
+      return { format: "cpio", label: "cpio archive", decodable: false, reason: "cpio is not available in the browser. kosh reads it." };
+    }
+    if (b.length >= 6 && b[2] === 0x2d && b[3] === 0x6c && (b[4] === 0x68 || b[4] === 0x7a)) {
+      return { format: "lzh", label: "LHA / LZH archive", decodable: false, reason: "LZH is not available in the browser. kosh reads it." };
+    }
+    if (b.length >= 32774 && startsWith(b, [0x43, 0x44, 0x30, 0x30, 0x31], 32769)) {
+      return { format: "iso", label: "ISO 9660 image", decodable: false, reason: "An ISO is a filesystem image, not an archive. kosh inspects one." };
+    }
     if (b.length >= 262 && startsWith(b, [0x75, 0x73, 0x74, 0x61, 0x72], 257)) {
       return { format: "tar", label: "TAR archive", decodable: true };
     }
-    return { format: "unknown", label: "Not an archive SMLZ recognises", decodable: false, reason: "No ZIP, TAR, GZIP or DEFLATE signature at the start of this file." };
+    return { format: "unknown", label: "Not an archive SMLZ recognises", decodable: false, reason: "No ZIP, TAR, GZIP, DEFLATE or CHCE signature at the start of this file." };
   }
   A.detect = detect;
 
@@ -163,6 +175,20 @@
   function u64(b, o) {
     return u32(b, o) + u32(b, o + 4) * 0x100000000;
   }
+
+  /* ZIP compression methods, named. A refusal that says "method 93" tells a
+     person nothing; "Zstandard (method 93)" tells them which tool to reach for. */
+  var METHODS = {
+    0: "store", 1: "shrink", 2: "reduce 1", 3: "reduce 2", 4: "reduce 3", 5: "reduce 4",
+    6: "implode", 8: "deflate", 9: "deflate64", 12: "bzip2", 14: "LZMA", 18: "IBM TERSE",
+    19: "IBM LZ77", 93: "Zstandard", 95: "XZ", 96: "JPEG", 97: "WavPack", 98: "PPMd", 99: "AES"
+  };
+  A.METHODS = METHODS;
+
+  function methodName(method) {
+    return METHODS[method] ? METHODS[method] + " (method " + method + ")" : "method " + method;
+  }
+  A.methodName = methodName;
 
   function findEOCD(b) {
     var start = Math.max(0, b.length - 66000);
@@ -304,7 +330,8 @@
       ready = A.inflateRaw(raw).catch(function () {
         throw new Error(entry.name + " could not be inflated — its compressed data is damaged.");
       });
-    } else return Promise.reject(new Error(entry.name + " uses ZIP compression method " + entry.method + ", which SMLZ cannot read."));
+    } else return Promise.reject(new Error(entry.name + " is stored with " + methodName(entry.method) +
+      ", which SMLZ cannot read. 7-Zip or kosh will open it."));
 
     return ready.then(function (data) {
       if (entry.crc && crc32(data) !== entry.crc) {
@@ -326,6 +353,11 @@
   function tarRead(input) {
     var b = toBytes(input);
     var entries = [], offset = 0, longName = null, pax = null;
+    /* Links, directories and devices are not regular files, so they cannot come
+       out as bytes. Dropping them silently is how a tree loses its symlinks, so
+       they are counted and named on the array the caller gets back. */
+    var skipped = [];
+    var SKIP_LABEL = { "1": "hard link", "2": "symlink", "3": "character device", "4": "block device", "5": "directory", "6": "fifo" };
 
     while (offset + 512 <= b.length) {
       var header = b.subarray(offset, offset + 512);
@@ -377,12 +409,15 @@
             mtime: mtime ? new Date(mtime * 1000) : null,
             data: payload
           });
+        } else if (SKIP_LABEL[type]) {
+          skipped.push({ name: fullName, type: type, label: SKIP_LABEL[type] });
         }
         pax = null;
       }
       offset = dataStart + Math.ceil(size / 512) * 512;
     }
     if (!entries.length) throw new Error("This TAR archive contains no regular files.");
+    entries.skipped = skipped;
     return entries;
   }
   A.tarRead = tarRead;
@@ -511,8 +546,18 @@
   /* --------------------------------------------------------- one entry point */
 
   /* Opens whatever this is, and hands back uniform entries:
-     { path, size, getBytes() -> Promise<Uint8Array>, crc? } */
+     { path, size, getBytes() -> Promise<Uint8Array>, crc? }
+     Always a promise: a reader that throws synchronously for one format and
+     rejects for another makes every caller write both kinds of handler. */
   function open(input) {
+    try {
+      return openSync(input);
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  }
+
+  function openSync(input) {
     var b = toBytes(input);
     var kind = detect(b);
 
@@ -528,6 +573,7 @@
             path: e.name,
             size: e.size,
             crc: e.crc,
+            method: e.method,
             mtime: e.date,
             getBytes: function () { return zipEntryData(b, e); }
           };
@@ -540,6 +586,7 @@
       return Promise.resolve({
         kind: "archive",
         format: "tar",
+        skipped: tarEntries.skipped || [],
         entries: tarEntries.map(function (e) {
           return {
             path: e.name,
@@ -601,6 +648,50 @@
     });
   }
   A.open = open;
+
+  /* ------------------------------------------------------------- self-check */
+
+  /* heavenzip's rule, borrowed: an exit code is not proof. After an archive is
+     written, open it again and compare what comes out with what went in. A
+     writer that is wrong about its own output is the failure this catches. */
+  function verifyArchive(input, expected) {
+    return open(input).then(function (result) {
+      var byPath = {};
+      result.entries.forEach(function (entry) { byPath[entry.path] = entry; });
+      var problems = [], checked = 0;
+
+      var chain = expected.reduce(function (carry, item) {
+        return carry.then(function () {
+          var entry = byPath[item.name];
+          if (!entry) {
+            problems.push(item.name + " is missing from the archive");
+            return;
+          }
+          return entry.getBytes().then(function (bytes) {
+            var want = toBytes(item.data);
+            checked++;
+            if (bytes.length !== want.length) {
+              problems.push(item.name + " is " + bytes.length + " bytes, expected " + want.length);
+              return;
+            }
+            if (crc32(bytes) !== crc32(want)) {
+              problems.push(item.name + " came back with different bytes");
+            }
+          }, function (error) {
+            problems.push(item.name + ": " + (error && error.message ? error.message : "unreadable"));
+          });
+        });
+      }, Promise.resolve());
+
+      return chain.then(function () {
+        if (result.entries.length !== expected.length) {
+          problems.push("the archive holds " + result.entries.length + " entries; " + expected.length + " were written");
+        }
+        return { ok: problems.length === 0, checked: checked, problems: problems };
+      });
+    });
+  }
+  A.verifyArchive = verifyArchive;
 
   /* ---------------------------------------------------------------- helpers */
 

@@ -1,8 +1,8 @@
 name: Test
 
-# The engine reads archives it did not write, so every push runs the headless
-# tests: round trips, archives from another tool, and damaged files that must be
-# refused rather than half-read.
+# Three jobs, because they fail for different reasons: the engine can break on its
+# own, the page can break while the engine is fine, and the engine can stop
+# agreeing with other tools without either of the first two noticing.
 
 on:
   push:
@@ -18,7 +18,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  test:
+  engine:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -33,7 +33,47 @@ jobs:
           node --check archive.js
           node --check app.js
           node --check vendor/export-kit.js
+          node --check browser-test.js
+      - name: The tests badge matches the suite that just ran
+        # A hand-written badge is a claim. kosh's said 114 while pytest collected
+        # 132; this is the same gate, applied here.
+        run: python3 tools/badges.py --check
       - name: The pending page matches the ledger
-        # A page that can drift from its source is a page that will. This fails the
-        # build rather than shipping a ledger that disagrees with itself.
+        # A page that can drift from its source is a page that will.
         run: python3 tools/build_pending.py --check
+
+  interop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # was @v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020   # was @v4
+        with:
+          node-version: "20"
+      - name: The engine against python's zipfile, tarfile and gzip
+        run: node test-interop.js
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # was @v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020   # was @v4
+        with:
+          node-version: "20"
+      - name: Install the driver
+        run: npm install --no-save puppeteer-core@24
+      - name: Drive the real page in headless Chrome
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: node browser-test.js
+      - name: Keep the screenshots when it fails
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # was @v4
+        with:
+          name: browser-test-files
+          path: |
+            testfiles/
+            downloads-test/
+          if-no-files-found: ignore
+          retention-days: 7

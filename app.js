@@ -1,9 +1,11 @@
 /* app.js — the SMLZ screen. All the file handling is in archive.js; this file
  * only moves state around and draws it.
  *
- * Two habits worth keeping in mind while reading it:
+ * Three rules worth keeping in mind while reading it:
  *   - nothing is uploaded, so every path here is a Blob in this tab;
- *   - every failure says what happened in words a person can act on.
+ *   - every failure says what happened in words a person can act on;
+ *   - a long job can always be stopped, and a written archive is checked
+ *     against what went into it before it is handed over.
  */
 (function () {
   "use strict";
@@ -23,6 +25,7 @@
   var MAX_FILE = 100 * 1024 * 1024;
   var MAX_TOTAL = 300 * 1024 * 1024;
   var MAX_OUTPUT = 250 * 1024 * 1024;
+  var MAX_INDIVIDUAL = 20;
 
   var $ = function (id) { return document.getElementById(id); };
   var fmt = A.human;
@@ -31,7 +34,11 @@
     mode: "compress",
     files: [],
     opened: null,
+    selected: new Set(),
+    filter: "",
+    sort: "name",
     busy: false,
+    cancelled: false,
     messageTimer: 0
   };
 
@@ -62,7 +69,7 @@
 
   function progress(percent, text) {
     $("progressWrap").hidden = false;
-    $("progressBar").style.width = Math.max(0, Math.min(100, percent)) + "%";
+    if (percent != null) $("progressBar").style.width = Math.max(0, Math.min(100, percent)) + "%";
     if (text != null) $("statusText").textContent = text;
   }
 
@@ -70,6 +77,13 @@
     $("progressWrap").hidden = true;
     $("progressBar").style.width = "0%";
     $("statusText").textContent = "";
+    $("cancelBtn").hidden = true;
+  }
+
+  /* Every loop over files asks this before its next item. Cancelling is a flag,
+     not a race: the job stops between items, so nothing is left half-written. */
+  function checkpoint() {
+    if (state.cancelled) throw new Error("Cancelled. Nothing was written.");
   }
 
   function download(name, data, mime) {
@@ -90,6 +104,12 @@
     return file.arrayBuffer().then(function (buffer) { return new Uint8Array(buffer); });
   }
 
+  /* A folder upload gives every file a relative path. That path is the name it
+     should have inside the archive, so the tree survives the round trip. */
+  function packName(file) {
+    return A.safePath(file.webkitRelativePath || file.name);
+  }
+
   function totalSize() {
     return state.files.reduce(function (sum, file) { return sum + file.size; }, 0);
   }
@@ -101,7 +121,11 @@
     state.mode = mode;
     state.files = [];
     state.opened = null;
+    state.selected = new Set();
+    state.filter = "";
     $("fileInput").value = "";
+    $("folderInput").value = "";
+    $("filterText").value = "";
     hideProgress();
     $("stats").hidden = true;
     $("report").hidden = true;
@@ -129,7 +153,7 @@
 
     $("compressMode").setAttribute("aria-pressed", String(!extracting));
     $("extractMode").setAttribute("aria-pressed", String(extracting));
-    $("dropTitle").textContent = extracting ? "Drop archives to unpack" : "Drop files to compress";
+    $("dropTitle").textContent = extracting ? "Drop archives to unpack" : "Drop files or a folder to compress";
     $("dropSubtitle").innerHTML = 'or <b>browse to choose</b>';
     $("compressOptions").hidden = extracting;
     $("zipSettings").hidden = format !== "ZIP";
@@ -137,9 +161,14 @@
       ? "<span>zip · tar · tar.gz · gzip · deflate</span><span>read on this device</span>"
       : "<span>zip · tar · tar.gz · gzip · deflate</span><span>100 MB each · 300 MB total</span>";
 
-    $("fileInput").accept = extracting ? "" : "";
     $("fileInput").multiple = extracting || !isSingleStream();
     $("fileInput").setAttribute("aria-label", extracting ? "Choose archives to unpack" : "Choose files to compress");
+    $("folderInput").disabled = extracting || isSingleStream();
+    $("addFolder").hidden = extracting || isSingleStream();
+
+    var hasFiles = extracting ? !!(state.opened && state.opened.entries.length) : state.files.length > 0;
+    $("workspace").hidden = !hasFiles;
+    $("filters").hidden = !extracting || !state.opened;
 
     $("workspaceHint").textContent = extracting
       ? (state.opened ? "What this archive holds. Nothing is written until you ask for it." : "Choose an archive to look inside it.")
@@ -147,23 +176,37 @@
 
     $("totalLabel").textContent = extracting ? "Unpacked size" : "Total selected";
 
-    var hasFiles = extracting ? !!(state.opened && state.opened.entries.length) : state.files.length > 0;
-    $("workspace").hidden = !hasFiles;
-    $("mainBtn").disabled = !hasFiles || state.busy;
-
     if (extracting) {
-      var count = state.opened ? state.opened.entries.length : 0;
-      $("buttonText").textContent = count > 1 ? "Download all as ZIP" : "Download file";
-      $("secondBtn").hidden = count === 0;
-      $("secondBtn").textContent = count > 1 ? "Download individually" : "Download as ZIP";
+      var chosen = state.selected.size;
+      var total = state.opened ? state.opened.entries.length : 0;
+      $("buttonText").textContent = chosen === 0
+        ? "Select an entry"
+        : chosen === 1 ? "Download file"
+        : "Download " + (chosen === total ? "all " + chosen : chosen + " selected") + " as ZIP";
+      $("secondBtn").hidden = chosen === 0;
+      $("secondBtn").textContent = chosen > 1 ? "Download individually" : "Download as ZIP";
+      $("mainBtn").disabled = chosen === 0 || state.busy;
     } else {
       $("buttonText").textContent = format === "ZIP" || format === "TAR" || format === "TAR.GZ"
         ? "Compress & download"
         : "Create ." + format.toLowerCase() + " file";
       $("secondBtn").hidden = true;
+      $("mainBtn").disabled = !hasFiles || state.busy;
     }
 
     drawRows();
+  }
+
+  function visibleEntries() {
+    if (!state.opened) return [];
+    var needle = state.filter.trim().toLowerCase();
+    var entries = state.opened.entries.filter(function (entry) {
+      return !needle || entry.path.toLowerCase().indexOf(needle) !== -1;
+    });
+    if (state.sort === "size") entries.sort(function (a, b) { return (b.size || 0) - (a.size || 0); });
+    else if (state.sort === "size-asc") entries.sort(function (a, b) { return (a.size || 0) - (b.size || 0); });
+    else entries.sort(function (a, b) { return a.path.localeCompare(b.path); });
+    return entries;
   }
 
   function drawRows() {
@@ -174,14 +217,33 @@
       if (!state.opened) {
         $("fileCount").textContent = "";
         $("totalSize").textContent = "0 B";
+        $("filterCount").textContent = "";
         return;
       }
-      var entries = state.opened.entries;
-      $("fileCount").textContent = "(" + entries.length + ")";
-      $("totalSize").textContent = fmt(entries.reduce(function (sum, e) { return sum + e.size; }, 0));
-      entries.forEach(function (entry) {
-        list.append(row(entry.path, tagFor(entry.path), fmt(entry.size),
-          state.opened.sources > 1 ? "from " + entry.source : ""));
+      var all = state.opened.entries;
+      var shown = visibleEntries();
+      var chosenSize = all.reduce(function (sum, entry) {
+        return state.selected.has(entry.path) ? sum + (entry.size || 0) : sum;
+      }, 0);
+
+      $("fileCount").textContent = "(" + all.length + ")";
+      $("totalSize").textContent = fmt(chosenSize);
+      $("filterCount").textContent = state.filter.trim() || state.sort !== "name"
+        ? shown.length + " of " + all.length + " shown"
+        : all.length + (all.length === 1 ? " entry" : " entries");
+
+      if (!shown.length) {
+        var none = document.createElement("p");
+        none.className = "empty";
+        none.textContent = "No entry matches “" + state.filter.trim() + "”.";
+        list.append(none);
+        return;
+      }
+
+      shown.forEach(function (entry) {
+        var isChosen = state.selected.has(entry.path);
+        var node = entryRow(entry, isChosen);
+        list.append(node);
       });
       return;
     }
@@ -190,9 +252,10 @@
     $("totalSize").textContent = fmt(totalSize());
 
     state.files.forEach(function (file, index) {
-      var advice = A.advice(file.name, file.size);
+      var name = packName(file);
+      var advice = A.advice(name, file.size);
       var small = fmt(file.size) + (advice.note ? " · " + advice.note : "");
-      var node = row(file.name, tagFor(file.name), "", "", small, advice.packed);
+      var node = fileRow(name, file, small, advice.packed);
       var button = node.querySelector(".drop-file");
       button.addEventListener("click", function () {
         state.files.splice(index, 1);
@@ -204,7 +267,15 @@
     });
   }
 
-  function row(name, tag, right, note, small, warn) {
+  var TAGS = { zip: "zip", tar: "tar", gz: "gz", tgz: "gz", gzip: "gz", deflate: "gz" };
+
+  function tagFor(name) {
+    var ext = String(name).split(".").pop().toLowerCase();
+    if (/\.tar\.gz$/i.test(name)) ext = "tgz";
+    return { label: (ext || "file").slice(0, 4).toUpperCase(), className: TAGS[ext] || "" };
+  }
+
+  function baseRow(name, tag) {
     var node = document.createElement("div");
     node.className = "row";
 
@@ -219,45 +290,72 @@
     title.textContent = name;
     title.title = name;
     what.append(title);
-    var sub = document.createElement("small");
-    sub.textContent = small || note || "";
-    if (warn) sub.className = "warn";
-    what.append(sub);
     node.append(what);
-
-    if (right) {
-      var num = document.createElement("span");
-      num.className = "num";
-      num.textContent = right;
-      node.append(num);
-    }
-
-    if (state.mode === "compress") {
-      var remove = document.createElement("button");
-      remove.type = "button";
-      remove.className = "drop-file";
-      remove.setAttribute("aria-label", "Remove " + name);
-      remove.innerHTML = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
-      node.append(remove);
-    }
-    return node;
+    return { node: node, what: what };
   }
 
-  var TAGS = {
-    zip: "zip", tar: "tar", gz: "gz", tgz: "gz", gzip: "gz", deflate: "gz"
-  };
+  function fileRow(name, file, small, warn) {
+    var built = baseRow(name, tagFor(name));
+    var sub = document.createElement("small");
+    sub.textContent = small || "";
+    if (warn) sub.className = "warn";
+    built.what.append(sub);
 
-  function tagFor(name) {
-    var ext = String(name).split(".").pop().toLowerCase();
-    if (/\.tar\.gz$/i.test(name)) ext = "tgz";
-    return { label: (ext || "file").slice(0, 4).toUpperCase(), className: TAGS[ext] || "" };
+    var num = document.createElement("span");
+    num.className = "num";
+    num.textContent = fmt(file.size);
+    built.node.append(num);
+
+    var remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "drop-file";
+    remove.setAttribute("aria-label", "Remove " + name);
+    remove.innerHTML = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+    built.node.append(remove);
+    return built.node;
+  }
+
+  function entryRow(entry, isChosen) {
+    var built = baseRow(entry.path, tagFor(entry.path));
+    if (!isChosen) built.node.classList.add("muted");
+
+    var pick = document.createElement("input");
+    pick.type = "checkbox";
+    pick.className = "pick";
+    pick.checked = isChosen;
+    pick.setAttribute("aria-label", "Include " + entry.path);
+    pick.addEventListener("change", function () {
+      if (pick.checked) state.selected.add(entry.path);
+      else state.selected.delete(entry.path);
+      draw();
+    });
+    built.node.insertBefore(pick, built.node.firstChild);
+
+    var note = [];
+    if (entry.source) note.push("from " + entry.source);
+    var sub = document.createElement("small");
+    sub.textContent = note.join(" · ");
+    built.what.append(sub);
+
+    var num = document.createElement("span");
+    num.className = "num";
+    num.textContent = fmt(entry.size);
+    built.node.append(num);
+
+    if (entry.method != null) {
+      var method = document.createElement("span");
+      method.className = "note";
+      method.textContent = A.methodName(entry.method).replace(/ \(method \d+\)$/, "");
+      built.node.append(method);
+    }
+    return built.node;
   }
 
   /* ------------------------------------------------------------ file intake */
 
-  function addFiles(fileList) {
+  function addFiles(fileList, fromFolder) {
     if (state.busy) return;
-    var incoming = Array.prototype.slice.call(fileList);
+    var incoming = Array.prototype.slice.call(fileList || []);
     if (!incoming.length) return;
     clearMessage();
 
@@ -267,11 +365,12 @@
       return;
     }
 
-    var tooBig = incoming.filter(function (f) { return f.size > MAX_FILE; });
+    var tooBig = incoming.filter(function (file) { return file.size > MAX_FILE; });
     if (tooBig.length) {
-      showMessage(tooBig.map(function (f) { return f.name; }).join(", ") + (tooBig.length === 1 ? " is" : " are") + " over the 100 MB per-file limit.");
+      showMessage(tooBig.map(function (file) { return packName(file); }).join(", ") +
+        (tooBig.length === 1 ? " is" : " are") + " over the 100 MB per-file limit.");
     }
-    var usable = incoming.filter(function (f) { return f.size <= MAX_FILE; });
+    var usable = incoming.filter(function (file) { return file.size <= MAX_FILE; });
 
     if (isSingleStream()) {
       if (usable.length + state.files.length > 1) {
@@ -280,10 +379,11 @@
       }
     }
 
-    var known = new Set(state.files.map(function (f) { return f.name + "|" + f.size + "|" + f.lastModified; }));
+    var known = new Set(state.files.map(function (file) { return packName(file) + "|" + file.size + "|" + file.lastModified; }));
     var running = totalSize();
+    var added = 0;
     usable.forEach(function (file) {
-      var key = file.name + "|" + file.size + "|" + file.lastModified;
+      var key = packName(file) + "|" + file.size + "|" + file.lastModified;
       if (known.has(key)) return;
       if (running + file.size > MAX_TOTAL) {
         showMessage("The selection is capped at 300 MB. Remove a file, or pack them in two runs.");
@@ -292,7 +392,12 @@
       known.add(key);
       running += file.size;
       state.files.push(file);
+      added++;
     });
+
+    if (fromFolder && !added && usable.length) {
+      showMessage("That folder held nothing new, or nothing under the size limit.");
+    }
 
     $("stats").hidden = true;
     draw();
@@ -303,16 +408,20 @@
   function readArchives() {
     if (!state.files.length) return;
     state.busy = true;
+    state.cancelled = false;
+    $("cancelBtn").hidden = false;
     draw();
     progress(8, "Reading the archive…");
 
     var combined = [];
-    var sources = state.files.length;
     var formats = [];
+    var skipped = [];
+    var sources = state.files.length;
     var chain = Promise.resolve();
 
     state.files.forEach(function (file, index) {
       chain = chain.then(function () {
+        checkpoint();
         progress(8 + Math.round((index / sources) * 60), "Reading " + file.name + "…");
         return bytesOf(file).then(function (bytes) {
           var kind = A.detect(bytes);
@@ -323,14 +432,19 @@
                 path: A.safePath(prefix + entry.path),
                 size: entry.size,
                 crc: entry.crc,
-                source: file.name,
+                method: entry.method,
+                source: sources > 1 ? file.name : "",
                 getBytes: entry.getBytes
               });
             });
+            if (result.skipped) {
+              result.skipped.forEach(function (item) {
+                skipped.push(item.name + " (" + item.label + ")");
+              });
+            }
             formats.push(result.format);
             return result.format;
           }, function (error) {
-            /* One archive that will not open must not sink the others. */
             var reason = kind.decodable ? (error.message || "could not be read.") : (kind.reason || "not a format SMLZ can unpack.");
             throw new Error(file.name + ": " + reason);
           });
@@ -339,18 +453,25 @@
     });
 
     chain.then(function () {
-      var unpacked = combined.reduce(function (sum, e) { return sum + (e.size || 0); }, 0);
+      var unpacked = combined.reduce(function (sum, entry) { return sum + (entry.size || 0); }, 0);
       if (unpacked > MAX_OUTPUT) {
         throw new Error("This unpacks to " + fmt(unpacked) + ", past the 250 MB safety limit for one run.");
       }
-      state.opened = { entries: combined, sources: sources, format: formats.join(" + ") || "archive" };
+      state.opened = {
+        entries: combined,
+        sources: sources,
+        format: formats.join(" + ") || "archive",
+        skipped: skipped
+      };
+      state.selected = new Set(combined.map(function (entry) { return entry.path; }));
       $("report").hidden = true;
       $("stats").hidden = true;
-      hideProgress();
       state.busy = false;
+      hideProgress();
       draw();
     }).catch(function (error) {
       state.opened = null;
+      state.selected = new Set();
       state.busy = false;
       hideProgress();
       draw();
@@ -376,15 +497,17 @@
     var chain = Promise.resolve();
     state.files.forEach(function (file, index) {
       chain = chain.then(function () {
+        checkpoint();
         return bytesOf(file).then(function (bytes) {
-          payload.push({ name: A.uniqueName(file.name, names), data: bytes, date: new Date(file.lastModified || Date.now()) });
-          progress(5 + Math.round(((index + 1) / state.files.length) * 35), "Reading " + file.name + "…");
+          payload.push({ name: A.uniqueName(packName(file), names), data: bytes, date: new Date(file.lastModified || Date.now()) });
+          progress(5 + Math.round(((index + 1) / state.files.length) * 30), "Reading " + packName(file) + "…");
         });
       });
     });
 
     return chain.then(function () {
-      progress(45, "Compressing…");
+      checkpoint();
+      progress(40, "Compressing…");
       if (format === "ZIP") {
         var store = $("zipMethod").value === "STORE";
         return (store ? Promise.resolve(E.zip(payload)) : E.zipCompressed(payload)).then(function (bytes) {
@@ -402,15 +525,30 @@
       }
       if (format === "GZIP") {
         var file = state.files[0];
-        return A.gzipNamed(file.name, payload[0].data, new Date(file.lastModified || Date.now())).then(function (bytes) {
-          return { name: file.name + ".gz", bytes: bytes, mime: "application/gzip",
-                   note: "The stream carries the name " + file.name + ", so it unpacks as itself." };
+        return A.gzipNamed(packName(file), payload[0].data, new Date(file.lastModified || Date.now())).then(function (bytes) {
+          return { name: packName(file) + ".gz", bytes: bytes, mime: "application/gzip",
+                   note: "The stream carries the name " + packName(file) + ", so it unpacks as itself." };
         });
       }
       return A.deflate(payload[0].data).then(function (bytes) {
-        return { name: state.files[0].name + ".deflate", bytes: bytes, mime: "application/octet-stream", note: "A raw DEFLATE stream, zlib-wrapped." };
+        return { name: packName(state.files[0]) + ".deflate", bytes: bytes, mime: "application/octet-stream", note: "A raw DEFLATE stream, zlib-wrapped." };
       });
     }).then(function (result) {
+      checkpoint();
+      /* Self-check: reopen what was just written and compare it with what went in.
+         An archive that cannot restore itself is not a download, it is a bug. */
+      var checkable = format === "ZIP" || format === "TAR" || format === "TAR.GZ";
+      if (!checkable) return { result: result, verdict: null };
+      progress(75, "Checking the archive against its contents…");
+      return A.verifyArchive(result.bytes, payload).then(function (verdict) {
+        if (!verdict.ok) {
+          throw new Error("The archive failed its own check: " + verdict.problems.join("; ") + ". Nothing was downloaded.");
+        }
+        return { result: result, verdict: verdict };
+      });
+    }).then(function (out) {
+      checkpoint();
+      var result = out.result;
       progress(90, "Writing the download…");
       download(result.name, result.bytes, result.mime);
       progress(100, result.name + " — " + fmt(result.bytes.length));
@@ -426,8 +564,9 @@
 
       showReport("What was written", result.note, [
         ["archive", result.name],
-        ["files", String(state.files.length)],
-        ["size", fmt(result.bytes.length) + " of " + fmt(original)]
+        ["files", String(payload.length)],
+        ["size", fmt(result.bytes.length) + " of " + fmt(original)],
+        ["self-check", out.verdict ? "verified — reopened and compared, " + out.verdict.checked + " of " + payload.length + " entries" : "not applicable to a single stream"]
       ], null);
       return result;
     });
@@ -436,7 +575,9 @@
   /* ---------------------------------------------------------------- unpack */
 
   function unpack(individual) {
-    var entries = state.opened.entries;
+    var chosen = state.opened.entries.filter(function (entry) { return state.selected.has(entry.path); });
+    if (!chosen.length) return Promise.reject(new Error("Select at least one entry first."));
+
     var taken = new Set();
     var prepared = [];
     var manifest = [];
@@ -444,37 +585,40 @@
     progress(5, "Unpacking…");
 
     var chain = Promise.resolve();
-    entries.forEach(function (entry, index) {
+    chosen.forEach(function (entry, index) {
       chain = chain.then(function () {
+        checkpoint();
         return entry.getBytes().then(function (bytes) {
           var path = A.uniqueName(A.safePath(entry.path), taken);
           prepared.push({ path: path, bytes: bytes });
           return A.sha256(bytes).then(function (digest) {
             manifest.push({ path: path, size: bytes.length, crc32: entry.crc != null ? entry.crc : A.crc32(bytes), sha256: digest });
-            progress(5 + Math.round(((index + 1) / entries.length) * 70), "Unpacking " + path + "…");
+            progress(5 + Math.round(((index + 1) / chosen.length) * 70), "Unpacking " + path + "…");
           });
         });
       });
     });
 
     return chain.then(function () {
+      checkpoint();
       var json = JSON.stringify({
         tool: "smlz",
         version: A.version,
         created: new Date().toISOString(),
-        source: state.files.map(function (f) { return f.name; }),
+        source: state.files.map(function (file) { return file.name; }),
         format: state.opened.format,
         entries: manifest
       }, null, 2);
 
       if (individual) {
-        if (prepared.length > 20) {
-          throw new Error("Twenty files at a time is the most a browser will let through. Use Download all as ZIP for " + prepared.length + ".");
+        if (prepared.length > MAX_INDIVIDUAL) {
+          throw new Error("Twenty files at a time is the most a browser will let through. Use Download as ZIP for " + prepared.length + ".");
         }
         progress(80, "Saving " + prepared.length + (prepared.length === 1 ? " file…" : " files…"));
         var step = Promise.resolve();
         prepared.forEach(function (item) {
           step = step.then(function () {
+            checkpoint();
             download(A.baseName(item.path), item.bytes);
             return new Promise(function (resolve) { window.setTimeout(resolve, 180); });
           });
@@ -483,7 +627,7 @@
           showReport("What came out", "Saved one file at a time. Take the manifest if you want to check them later.", [
             ["format", state.opened.format],
             ["files", String(prepared.length)],
-            ["size", fmt(prepared.reduce(function (s, i) { return s + i.bytes.length; }, 0))]
+            ["size", fmt(prepared.reduce(function (sum, item) { return sum + item.bytes.length; }, 0))]
           ], { json: json, name: "smlz-manifest.json" });
           return prepared.length + (prepared.length === 1 ? " file is ready." : " files are ready.");
         });
@@ -504,10 +648,17 @@
       files.push({ name: "smlz-manifest.json", data: new TextEncoder().encode(json) });
       return E.zipCompressed(files).then(function (bytes) {
         download("smlz-unpacked.zip", bytes, "application/zip");
-        showReport("What came out", "Folder shapes kept, CRCs checked as each file was read, and the manifest travels inside the ZIP.", [
+        var note = "Folder shapes kept, CRCs checked as each file was read, and the manifest travels inside the ZIP.";
+        if (state.opened.skipped && state.opened.skipped.length) {
+          note += " " + state.opened.skipped.length + " non-file member" +
+            (state.opened.skipped.length === 1 ? " was" : "s were") +
+            " not extracted: " + state.opened.skipped.slice(0, 4).join(", ") +
+            (state.opened.skipped.length > 4 ? ", …" : "") + ".";
+        }
+        showReport("What came out", note, [
           ["format", state.opened.format],
           ["files", String(prepared.length)],
-          ["size", fmt(prepared.reduce(function (s, i) { return s + i.bytes.length; }, 0))],
+          ["size", fmt(prepared.reduce(function (sum, item) { return sum + item.bytes.length; }, 0))],
           ["zip", fmt(bytes.length)]
         ], { json: json, name: "smlz-manifest.json" });
         return prepared.length + " files unpacked, with a SHA-256 manifest inside the ZIP.";
@@ -550,11 +701,13 @@
   function run(task) {
     if (state.busy) return;
     state.busy = true;
+    state.cancelled = false;
     clearMessage();
     $("stats").hidden = true;
     $("report").hidden = true;
     $("mainBtn").disabled = true;
     $("secondBtn").disabled = true;
+    $("cancelBtn").hidden = false;
     $("buttonText").textContent = state.mode === "extract" ? "Unpacking…" : "Compressing…";
     progress(2, "Starting…");
 
@@ -563,6 +716,7 @@
       state.busy = false;
       $("mainBtn").disabled = false;
       $("secondBtn").disabled = false;
+      $("cancelBtn").hidden = true;
       $("buttonText").textContent = "Done";
       window.setTimeout(function () { draw(); }, 1600);
     }).catch(function (error) {
@@ -571,6 +725,11 @@
       $("mainBtn").disabled = false;
       $("secondBtn").disabled = false;
       draw();
+      if (state.cancelled) {
+        showMessage("Cancelled. Nothing was written to your device.");
+        state.cancelled = false;
+        return;
+      }
       showMessage(error.message || "That did not work. Check the file and try again.",
         error.tool ? { href: error.tool, label: "Open ziptastic" } : null);
     });
@@ -595,8 +754,13 @@
     $("fileInput").click();
   });
 
+  $("addFolder").addEventListener("click", function (event) {
+    event.stopPropagation();
+    $("folderInput").click();
+  });
+
   $("dropzone").addEventListener("click", function (event) {
-    if (event.target.closest("select, label, button")) return;
+    if (event.target.closest("select, label, button, input")) return;
     $("fileInput").click();
   });
 
@@ -608,8 +772,29 @@
   });
 
   $("fileInput").addEventListener("change", function (event) {
-    addFiles(event.target.files);
+    addFiles(event.target.files, false);
     event.target.value = "";
+  });
+
+  $("folderInput").addEventListener("change", function (event) {
+    addFiles(event.target.files, true);
+    event.target.value = "";
+  });
+
+  $("filterText").addEventListener("input", function (event) {
+    state.filter = event.target.value;
+    draw();
+  });
+
+  $("sortOrder").addEventListener("change", function (event) {
+    state.sort = event.target.value;
+    draw();
+  });
+
+  $("cancelBtn").addEventListener("click", function () {
+    state.cancelled = true;
+    $("cancelBtn").hidden = true;
+    progress(null, "Stopping…");
   });
 
   ["dragenter", "dragover"].forEach(function (type) {
@@ -625,7 +810,7 @@
     });
   });
   $("dropzone").addEventListener("drop", function (event) {
-    if (event.dataTransfer && event.dataTransfer.files) addFiles(event.dataTransfer.files);
+    if (event.dataTransfer && event.dataTransfer.files) addFiles(event.dataTransfer.files, false);
   });
   document.addEventListener("dragover", function (event) { event.preventDefault(); });
   document.addEventListener("drop", function (event) { event.preventDefault(); });
@@ -635,7 +820,7 @@
   });
 
   $("secondBtn").addEventListener("click", function () {
-    run(unpack(state.opened && state.opened.entries.length > 1));
+    run(unpack(state.selected.size > 1));
   });
 
   /* theme: follow the system unless a choice was made */

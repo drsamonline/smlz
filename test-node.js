@@ -249,6 +249,121 @@ function textOf(bytes) {
     assert.match(Archive.advice("tiny.txt", 40).note, /200 bytes/);
   });
 
+  await test("a refusal names the ZIP method, not its number", () => {
+    assert.strictEqual(Archive.methodName(8), "deflate (method 8)");
+    assert.strictEqual(Archive.methodName(93), "Zstandard (method 93)");
+    assert.strictEqual(Archive.methodName(200), "method 200");
+  });
+
+  await test("more containers are recognised and named", () => {
+    const cases = [
+      [bytesOf("MSCF" + "\0".repeat(40)), "cab"],
+      [bytesOf("!<arch>\n" + "\0".repeat(40)), "ar"],
+      [bytesOf("xar!" + "\0".repeat(40)), "xar"],
+      [bytesOf("070701" + "\0".repeat(40)), "cpio"],
+      [new Uint8Array([0x11, 0x22, 0x2d, 0x6c, 0x68, 0x35, 0x2d]), "lzh"]
+    ];
+    for (const [bytes, format] of cases) {
+      const kind = Archive.detect(bytes);
+      assert.strictEqual(kind.format, format, format + " was read as " + kind.format);
+      assert.strictEqual(kind.decodable, false, format + " must not claim to be decodable");
+      assert.ok(kind.reason, format + " has no reason");
+    }
+    const iso = new Uint8Array(32774);
+    iso.set(bytesOf("CD001"), 32769);
+    assert.strictEqual(Archive.detect(iso).format, "iso");
+  });
+
+  await test("TAR links and directories are counted, not silently dropped", () => {
+    function header(name, type, size, body) {
+      const h = new Uint8Array(512);
+      const put = (offset, length, value) => h.set(bytesOf(value).subarray(0, length), offset);
+      put(0, 100, name);
+      put(100, 8, "0000644\0");
+      put(108, 8, "0000000\0");
+      put(116, 8, "0000000\0");
+      put(124, 12, Math.max(0, size).toString(8).padStart(11, "0") + "\0");
+      put(136, 12, "00000000000\0");
+      h.fill(32, 148, 156);
+      put(156, 1, type);
+      put(257, 6, "ustar\0");
+      let sum = 0;
+      for (let i = 0; i < 512; i++) sum += h[i];
+      put(148, 8, sum.toString(8).padStart(6, "0") + "\0 ");
+      const parts = [h];
+      if (size > 0) {
+        parts.push(bytesOf(body));
+        const pad = (512 - (size % 512)) % 512;
+        if (pad) parts.push(new Uint8Array(pad));
+      }
+      return parts;
+    }
+    const tar = Archive.bytes.concat([
+      ...header("real.txt", "0", 6, "hello\n"),
+      ...header("link.txt", "2", 0, ""),
+      ...header("folder/", "5", 0, ""),
+      new Uint8Array(1024)
+    ]);
+    const entries = Archive.tarRead(tar);
+    assert.strictEqual(entries.length, 1);
+    assert.strictEqual(entries[0].name, "real.txt");
+    assert.deepStrictEqual(entries.skipped.map(s => s.label), ["symlink", "directory"]);
+    assert.deepStrictEqual(entries.skipped.map(s => s.name), ["link.txt", "folder/"]);
+  });
+
+  await test("an archive can be verified against what was written", async () => {
+    const files = [
+      { name: "one.txt", data: bytesOf("one\n") },
+      { name: "two/three.bin", data: Uint8Array.from({ length: 900 }, (_, i) => i % 256) }
+    ];
+    const tar = Archive.tarWrite(files);
+    const good = await Archive.verifyArchive(tar, files);
+    assert.deepStrictEqual(good, { ok: true, checked: 2, problems: [] });
+
+    const zip = await Export.zipCompressed(files);
+    assert.strictEqual((await Archive.verifyArchive(zip, files)).ok, true);
+
+    const tampered = tar.slice();
+    tampered[512 + 1] ^= 0xff;
+    const bad = await Archive.verifyArchive(tampered, files);
+    assert.strictEqual(bad.ok, false);
+    assert.match(bad.problems[0], /different bytes/);
+
+    const missing = await Archive.verifyArchive(tar, [...files, { name: "never.txt", data: bytesOf("x") }]);
+    assert.strictEqual(missing.ok, false);
+    assert.match(missing.problems.join(" "), /missing|entries/);
+  });
+
+  await test("hostile input never hangs and never escapes as an unhandled throw", async () => {
+    /* Not a fuzz corpus: a property. Every entry point must settle, either with
+       a value or with an Error, for bytes nobody meant as an archive. */
+    let seed = 12345;
+    const rand = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+    const samples = [];
+    for (let i = 0; i < 120; i++) {
+      const length = Math.floor(rand() * 600);
+      const bytes = new Uint8Array(length);
+      for (let j = 0; j < length; j++) bytes[j] = Math.floor(rand() * 256);
+      samples.push(bytes);
+    }
+    const seeds = [PY_ZIP, Archive.tarWrite([{ name: "a.txt", data: bytesOf("abc") }]), await Archive.gzip(bytesOf("gzip me"))];
+    for (const seedBytes of seeds) {
+      for (let cut = 1; cut < seedBytes.length; cut += 7) samples.push(seedBytes.subarray(0, cut));
+    }
+
+    let settled = 0;
+    for (const sample of samples) {
+      await Archive.open(sample).then(() => { settled++; }, error => {
+        settled++;
+        assert.ok(error instanceof Error, "rejection was not an Error");
+        assert.ok(String(error.message).length > 0, "rejection had no message");
+      });
+      try { Archive.zipList(sample); } catch (error) { assert.ok(error instanceof Error); }
+      try { Archive.tarRead(sample); } catch (error) { assert.ok(error instanceof Error); }
+    }
+    assert.strictEqual(settled, samples.length);
+  });
+
   await test("human sizes read the way people say them", () => {
     assert.strictEqual(Archive.human(512), "512 B");
     assert.strictEqual(Archive.human(1536), "1.5 KB");

@@ -11,6 +11,7 @@
 const fs = require("fs");
 const path = require("path");
 const puppeteer = require("puppeteer-core");
+const crypto = require("crypto");
 const Archive = require("./archive.js");
 
 const ROOT = __dirname;
@@ -55,7 +56,7 @@ function reset(dir) {
   fs.writeFileSync(path.join(FILES, "empty-ish.txt"), "x");
 
   const browser = await puppeteer.launch({
-    executablePath: "/usr/local/bin/chromium",
+    executablePath: process.env.CHROME_PATH || "/usr/local/bin/chromium",
     headless: true,
     args: ["--no-sandbox", "--allow-file-access-from-files"]
   });
@@ -150,6 +151,107 @@ function reset(dir) {
     if (!manifest.entries.every(e => e.sha256)) throw new Error("manifest carries no digests: " + JSON.stringify(manifest).slice(0, 200));
     const report = await page.$eval("#report", el => el.hidden);
     if (report) throw new Error("the report panel stayed hidden");
+  });
+
+  await check("the entry list can be filtered, sorted and read", async () => {
+    await page.click("#extractMode");
+    const input = await page.$("#fileInput");
+    await input.uploadFile(path.join(FILES, "roundtrip.zip"));
+    await page.waitForFunction(() => document.querySelectorAll("#fileList .row").length >= 2, { timeout: 15000 });
+
+    await page.type("#filterText", "table");
+    await page.waitForFunction(() => document.querySelectorAll("#fileList .row").length === 1, { timeout: 5000 });
+    const shown = await page.$eval("#fileList", el => el.innerText);
+    if (!/table\.csv/.test(shown)) throw new Error("filter showed: " + shown);
+
+    await page.$eval("#filterText", el => { el.value = ""; el.dispatchEvent(new Event("input", { bubbles: true })); });
+    await page.waitForFunction(() => document.querySelectorAll("#fileList .row").length >= 2, { timeout: 5000 });
+
+    await page.select("#sortOrder", "size");
+    const sizes = await page.$$eval("#fileList .row .num", els => els.map(el => el.textContent));
+    if (sizes.length < 2) throw new Error("no sizes rendered");
+    const counter = await page.$eval("#filterCount", el => el.textContent);
+    if (!/entries|entry|shown/.test(counter)) throw new Error("count reads: " + counter);
+  });
+
+  await check("an entry can be left out of the unpack", async () => {
+    reset(DL);
+    const three = Archive.tarWrite([
+      { name: "keep-one.txt", data: new TextEncoder().encode("one\n") },
+      { name: "keep-two.txt", data: new TextEncoder().encode("two\n") },
+      { name: "leave-me-out.txt", data: new TextEncoder().encode("three\n") }
+    ]);
+    fs.writeFileSync(path.join(FILES, "three.tar"), Buffer.from(three));
+    await page.click("#extractMode");
+    const picker = await page.$("#fileInput");
+    await picker.uploadFile(path.join(FILES, "three.tar"));
+    await page.waitForFunction(() => document.querySelectorAll("#fileList .row").length === 3, { timeout: 15000 });
+
+    await page.$$eval("#fileList .pick", els => {
+      els[0].checked = false;
+      els[0].dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const label = await page.$eval("#buttonText", el => el.textContent);
+    if (!/2 selected/.test(label)) throw new Error("button reads: " + label);
+
+    await page.click("#mainBtn");
+    const file = await waitForFile(DL, /^smlz-unpacked\.zip$/);
+    const opened = await Archive.open(new Uint8Array(fs.readFileSync(file)));
+    const names = opened.entries.map(e => e.path).sort();
+    if (names.includes("leave-me-out.txt")) throw new Error("the excluded entry was written: " + names);
+    if (!names.includes("keep-one.txt") || !names.includes("keep-two.txt")) throw new Error("kept entries missing: " + names);
+    if (!names.includes("smlz-manifest.json")) throw new Error("manifest missing: " + names);
+  });
+
+  await check("the archive is checked against its own contents before download", async () => {
+    reset(DL);
+    await page.click("#compressMode");
+    await page.select("#archiveFormat", "ZIP");
+    const input = await page.$("#fileInput");
+    await input.uploadFile(path.join(FILES, "notes.txt"), path.join(FILES, "table.csv"));
+    await page.waitForSelector("#workspace:not([hidden])");
+    await page.click("#mainBtn");
+    await waitForFile(DL, /\.zip$/);
+    const report = await page.$eval("#reportList", el => el.innerText);
+    if (!/verified/.test(report)) throw new Error("no self-check line: " + report);
+  });
+
+  await check("a running job can be stopped", async () => {
+    const big = path.join(FILES, "bulk.bin");
+    if (!fs.existsSync(big)) {
+      const chunk = Buffer.alloc(1024 * 1024);
+      const out = fs.openSync(big, "w");
+      for (let i = 0; i < 80; i++) { crypto.randomFillSync(chunk); fs.writeSync(out, chunk); }
+      fs.closeSync(out);
+    }
+    await page.click("#compressMode");
+    await page.select("#archiveFormat", "ZIP");
+    const input = await page.$("#fileInput");
+    await input.uploadFile(big);
+    await page.waitForSelector("#workspace:not([hidden])");
+    await page.waitForSelector("#mainBtn:not([disabled])", { timeout: 10000 });
+    await page.click("#mainBtn");
+    await page.waitForFunction(() => !document.getElementById("cancelBtn").hidden, { timeout: 10000 });
+    await page.click("#cancelBtn");
+    await page.waitForFunction(() => {
+      const box = document.getElementById("message");
+      return box && !box.hidden && /Cancelled/i.test(box.textContent);
+    }, { timeout: 20000 });
+  });
+
+  await check("the folder picker exists and is offered only where it applies", async () => {
+    await page.click("#compressMode");
+    await page.select("#archiveFormat", "ZIP");
+    const compress = await page.evaluate(() => {
+      const input = document.getElementById("folderInput");
+      return { folder: !!input && input.hasAttribute("webkitdirectory"),
+               button: !document.getElementById("addFolder").hidden };
+    });
+    if (!compress.folder || !compress.button) throw new Error("folder picker missing: " + JSON.stringify(compress));
+    await page.click("#extractMode");
+    const hiddenInExtract = await page.$eval("#addFolder", el => el.hidden);
+    if (!hiddenInExtract) throw new Error("folder button offered in unpack mode");
+    await page.click("#compressMode");
   });
 
   await check("a file that is not an archive is refused in words", async () => {

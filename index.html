@@ -8,6 +8,7 @@
   <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
   <meta name="description" content="Pack, compress and unpack ZIP, TAR, TAR.GZ, GZIP and DEFLATE in the browser. No upload, no account, no CDN — nothing leaves your device.">
   <title>SMLZ — less file, more room</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="styles.css">
   <script src="vendor/export-kit.js" defer></script>
@@ -75,6 +76,7 @@
 
       <div id="dropzone" class="drop" role="button" tabindex="0" aria-label="Choose files or drop them here">
         <input id="fileInput" class="sr-only" type="file" multiple aria-label="Choose files to compress">
+        <input id="folderInput" class="sr-only" type="file" webkitdirectory directory multiple aria-label="Choose a folder to compress">
         <div class="glyph">
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14.5v3A2.5 2.5 0 0 0 7.5 20h9a2.5 2.5 0 0 0 2.5-2.5v-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
@@ -113,8 +115,25 @@
             <h2>Your files <span id="fileCount"></span></h2>
             <p class="hint" id="workspaceHint">Files will be bundled into one ZIP archive.</p>
           </div>
-          <button id="addMore" class="link-btn" type="button">+ Add more</button>
+          <div class="headbtns">
+            <button id="addMore" class="link-btn" type="button">+ Add files</button>
+            <button id="addFolder" class="link-btn" type="button">+ Add folder</button>
+          </div>
         </header>
+
+        <div id="filters" class="filters" hidden>
+          <label class="field grow">Filter
+            <input id="filterText" type="search" placeholder="name or folder" autocomplete="off" spellcheck="false">
+          </label>
+          <label class="field">Sort
+            <select id="sortOrder">
+              <option value="name">Name</option>
+              <option value="size">Largest first</option>
+              <option value="size-asc">Smallest first</option>
+            </select>
+          </label>
+          <span id="filterCount" class="count" aria-live="polite"></span>
+        </div>
 
         <div id="fileList" class="rows"></div>
 
@@ -157,7 +176,10 @@
 
         <div id="progressWrap" class="progress" hidden>
           <div class="track"><div class="fill" id="progressBar"></div></div>
-          <p id="statusText" role="status"></p>
+          <div class="progressline">
+            <p id="statusText" role="status"></p>
+            <button id="cancelBtn" class="link-btn" type="button" hidden>Cancel</button>
+          </div>
         </div>
       </div>
 

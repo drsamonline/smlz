@@ -2,6 +2,40 @@
 
 Every release, what it changed, and what it cost. Newest first.
 
+## 1.2.0 — 2026-11-29
+
+The working pass: the engine checks its own output, the entry list became usable,
+and three jobs now run in CI instead of one.
+
+### Added
+
+- **Self-check on write.** A written archive is reopened and compared with what
+  went into it before the download starts; a mismatch downloads nothing.
+- **Per-entry selection.** Unpack a subset, with the button counting what is chosen.
+- **Filter, sort and a counter** over the entry list.
+- **Folder packing** through `webkitdirectory` — the relative path is kept as the
+  entry name, so a tree survives the round trip.
+- **Cancel** for a running job: it stops between items and says nothing was written.
+- **Per-entry method** in the row (store, deflate, and the rest).
+- Six more containers named by magic: CAB, ar, XAR, cpio, LZH, ISO 9660.
+- `test-interop.js` — python's `zipfile`/`tarfile`/`gzip` both ways, 5 checks.
+- `tools/badges.py` — the tests badge is derived from a real run; CI fails when it
+  disagrees.
+- `AGENT_PROMPT.md`, `docs/ADR/ADR-0001-licence.md`, `favicon.svg`, `robots.txt`,
+  `sitemap.xml`.
+
+### Changed
+
+- ZIP refusals name the method instead of printing its number.
+- TAR links, directories and devices are counted and named rather than dropped.
+- `open()` always returns a promise. It used to throw synchronously for ZIP and
+  reject for everything else, which the new fuzz check caught immediately.
+- CI is three jobs: `engine`, `interop`, `browser`.
+
+### Fixed
+
+- The progress bar no longer resets to zero when a job is cancelled.
+
 ## 1.1.0 — 2026-11-29
 
 The documentation pass: one ledger, one rendered page, and the links that make

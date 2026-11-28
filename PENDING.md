@@ -4,7 +4,7 @@
 |---|---|
 | Repository | https://github.com/drsamonline/smlz |
 | This page, rendered | https://drsamonline.github.io/smlz/pending.html (needs Pages enabled — see B01) |
-| Version | 1.1.0 |
+| Version | 1.2.0 |
 | Owner | Dr Sohil Momin — sohilmomin2000@gmail.com |
 | Updated | 2026-11-29 |
 | Rule | A row is only in **Shipped** with a command or a commit behind it. Everything else is a claim, and claims live in the other sections. |
@@ -44,6 +44,23 @@
 | S29 | `CHANGELOG.md` in the family's format | repo tree |
 | S30 | Pending page linked from the app footer, the fleet nav's "This repository" list and the README | `index.html`, `README.md` |
 | S31 | CI runs the pending-page check | `.github/workflows/test.yml` |
+| S32 | ZIP refusals name the method (deflate64, bzip2, LZMA, Zstandard, XZ, PPMd) | `test-node.js` "a refusal names the ZIP method" |
+| S33 | TAR links, directories and devices are counted and named, not dropped | `test-node.js` "TAR links and directories are counted" |
+| S34 | Self-check: the written archive is reopened and compared before download | `test-node.js` "an archive can be verified"; `browser-test.js` "checked against its own contents" |
+| S35 | Six more containers named by magic: CAB, ar, XAR, cpio, LZH, ISO 9660 | `test-node.js` "more containers are recognised and named" |
+| S36 | Fuzz property: 120 random and every truncated prefix of three archives must settle with an Error | `test-node.js` "hostile input never hangs" |
+| S37 | `open()` always returns a promise — no synchronous throw for one format and a rejection for another | the fuzz check caught it; fixed in `archive.js` |
+| S38 | Folder packing via `webkitdirectory`, with the relative path kept as the entry name | `browser-test.js` "the folder picker exists" |
+| S39 | Per-entry checkboxes — unpack a subset, and the button counts them | `browser-test.js` "an entry can be left out" |
+| S40 | Filter, sort and an entry counter over the entry list | `browser-test.js` "the entry list can be filtered" |
+| S41 | A running job can be stopped, and says so | `browser-test.js` "a running job can be stopped" |
+| S42 | Per-entry method shown in the row | `app.js` `entryRow`; method exposed by `open()` |
+| S43 | Browser job in CI (puppeteer-core against the runner's Chrome) | `.github/workflows/test.yml` job `browser` |
+| S44 | Interop job: python's zipfile/tarfile/gzip both ways | `test-interop.js`, 5 checks |
+| S45 | `tools/badges.py` — the tests badge derived from a real run, `--check` in CI | `python3 tools/badges.py --check` → 25 passed |
+| S46 | `AGENT_PROMPT.md` — the rules and the loop | repo tree |
+| S47 | `docs/ADR/ADR-0001-licence.md` | repo tree |
+| S48 | `favicon.svg`, `robots.txt`, `sitemap.xml` | repo tree; favicon linked in `index.html` |
 
 ## 2. Blocked on the owner
 
@@ -62,28 +79,23 @@
 
 | ID | Item | Why |
 |---|---|---|
-| L01 | `AGENT_PROMPT.md` — phase rules for a future session | family convention in ziptastic and heavenzip |
-| L02 | ADR-0001 recording the PolyForm Noncommercial choice | lexora has ADR-0009 for the same decision; the precedent exists |
-| L03 | `tools/badges.py` so the tests badge is derived from a real run | kosh's CI gate exists because a hand-written badge lied; smlz's is still hand-written |
-| L04 | Browser tests in CI (second job, puppeteer-core) | the 8 end-to-end checks only run on a developer's machine today |
-| L05 | Interop matrix in CI: Python writes ZIP/TAR/GZIP → engine reads; engine writes → Python reads | the reader is only proven against one Python fixture today |
+| L01 | An OG image (`docs/assets/og.png`) to go with the favicon | a shared link currently shows no card |
+| L02 | A weekly link-check over the fleet nav | eight hand-maintained navs will rot |
+| L03 | `smlz` in the README's own test table for the browser job once it has run green in CI | the row should point at a real run, not an intention |
 
 ## 4. Enhancements — engine
 
 | ID | Enhancement | Why it matters | Effort | Value | Gate |
 |---|---|---|---|---|---|
 | E01 | ZIP64 writing (current writer is 32-bit) | archives over 4 GiB or 65,535 entries silently cannot be produced | M | High | none |
-| E02 | Name the ZIP compression method when refusing (9 deflate64, 12 bzip2, 14 LZMA, 93 zstd) | today the message prints a number | S | Med | none |
 | E03 | Password ZIP support (AE-1/AE-2 via WebCrypto PBKDF2 + AES-CTR) | the single most requested archive feature; no dependency needed | L | High | none |
 | E04 | Preserve Unix mode and external attributes | round-tripping a tar/zip tree loses permissions | S | Med | none |
 | E05 | TAR: write GNU long-name (`L`) entries instead of the 155/100 split | long paths currently throw | S | Med | none |
-| E06 | TAR: report skipped symlinks, hardlinks and sparse files instead of dropping them | silent data loss is the worst failure mode | S | High | none |
 | E07 | Multi-member GZIP (`cat a.gz b.gz`) | only the first member is read today | M | Med | none |
 | E08 | GZIP header detail (comment, OS, XFL) in the report | cheap provenance | S | Low | none |
 | E09 | Raw vs zlib-wrapped DEFLATE as an explicit choice | the app writes zlib-wrapped and reads both | S | Low | none |
-| E10 | Self-verify after write: reopen the produced archive and compare bytes before download | heavenzip's rule — an exit code is not proof | M | High | none |
 | E11 | Detect `.hzpkg` (heavenzip) by magic and name it | one more fleet format recognised instead of "unknown" | S | Med | none |
-| E12 | Detect ISO, CAB, LZH, CPIO, AR, XAR and name them | same rule as CHCE: name it, do not guess | S | Med | none |
+| F01 | **E11 withdrawn.** `.hzpkg` has no magic of its own — read heavenzip's `src/orchestrator/detector.cpp`: it detects the *input* type, and `compress` writes the last tool's output plus a `.hzpipeline` sidecar. There is nothing for a browser to sniff, so the honest answer is that smlz cannot recognise one. | a wrong signature would be worse than no signature | — | — | — |
 | E13 | Multi-volume archives (`.z01`, `.001`) read by concatenation | common in the wild | M | Low | none |
 | E14 | Sample-based "what will this cost" estimate before packing | ziptastic declines a run it cannot win; smlz compresses blindly | M | Med | none |
 | E15 | Zstandard / Brotli read+write via WASM | would break the zero-dependency rule | L | High | D01 |
@@ -94,13 +106,8 @@
 
 | ID | Enhancement | Why it matters | Effort | Value | Gate |
 |---|---|---|---|---|---|
-| E20 | Folder upload (`webkitdirectory`) and folder drag-drop with relative paths | packing a directory is the common case | M | High | none |
-| E21 | Per-entry checkboxes — unpack a subset | all-or-nothing is blunt | M | High | none |
-| E22 | Search, filter and sort over the entry list | a 900-entry ZIP is unreadable today | S | High | none |
-| E23 | Rename and reorder before packing | "smlz-files.zip" and original names only, today | M | Med | none |
-| E24 | Manifest verify mode: drop a manifest + files, check SHA-256s | the digest is written but never checked | M | High | none |
-| E25 | Per-entry columns: method, CRC, compressed size | the data is parsed and then not shown | S | Med | none |
-| E26 | Cancel a running job (AbortController) | a 300 MB run cannot be stopped | S | High | none |
+| E23 | Rename and reorder before packing | folder packing now keeps paths (S38), but a file still cannot be renamed | M | Med | none |
+| E24 | Manifest verify mode: drop a manifest + files, check SHA-256s | a manifest is written and self-checked on write (S34), but a pasted one cannot be checked against files | M | High | none |
 | E27 | Streaming extraction past 250 MB via File System Access API | removes the memory ceiling | L | High | none |
 | E28 | PWA: manifest + service worker, installable and offline | the family ships installable apps elsewhere | M | Med | none |
 | E29 | Keyboard shortcuts (open, run, clear, escape) | keyboard users | S | Med | none |
@@ -116,9 +123,6 @@
 
 | ID | Enhancement | Why it matters | Effort | Value | Gate |
 |---|---|---|---|---|---|
-| E40 | Browser job in CI (puppeteer-core, ubuntu, screenshot artifact on failure) | 8 checks run only locally | S | High | none |
-| E41 | Fuzz the readers: random and truncated bytes must throw a clean error, never hang | the readers parse hostile input | M | High | none |
-| E42 | Interop matrix with Python `zipfile`/`tarfile`/`gzip` in both directions | one fixture is thin proof | S | High | none |
 | E43 | Coverage report for `archive.js` with a floor | the engine is the risk surface | S | Med | none |
 | E44 | `licence-check.yml`, as the audit repo has | family hygiene | S | Low | none |
 | E45 | CodeQL for JavaScript | the only scanned language here | S | Med | none |
@@ -129,8 +133,6 @@
 
 | ID | Enhancement | Why it matters | Effort | Value | Gate |
 |---|---|---|---|---|---|
-| E50 | `favicon.svg` and an OG image | the page has neither; the hub does | S | Low | none |
-| E51 | `sitemap.xml` and `robots.txt` | the hub generates both | S | Low | none |
 | E52 | `docs/FINDINGS.md`: measured ratio and time for a corpus | the README quotes ziptastic's numbers, never smlz's | M | High | none |
 | E53 | kosh's `test_elf_is_the_running_interpreter` fails on macOS and Windows | pre-existing, red CI in a sibling | S | Med | D03 |
 | E54 | compfactory's README says "four repositories and this coordinator; there is no fifth" | smlz is now in its nav | S | Med | D02 |
@@ -163,3 +165,8 @@
 | 2026-11-29 | `node browser-test.js` | 8 passed, 0 failed |
 | 2026-11-29 | `node --check app.js archive.js` | clean |
 | 2026-11-29 | rendered page measured | 10 tables, 119 rows, 0 overflow at 1100px |
+| 2026-11-29 | `node test-node.js` after this pass | 25 passed, 0 failed |
+| 2026-11-29 | `node browser-test.js` after this pass | 13 passed, 0 failed |
+| 2026-11-29 | `node test-interop.js` | 5 passed, 0 failed |
+| 2026-11-29 | `python3 tools/badges.py --check` | badge matches: 25 passed |
+| 2026-11-29 | `python3 tools/build_pending.py --check` | current |
