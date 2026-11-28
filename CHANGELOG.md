@@ -24,7 +24,10 @@ Installable, editable, and checked.
   arrows move a file up or down. Names are kept on the File, so reordering cannot
   desynchronise them from the data.
 - **`tools/check_links.py`** and a weekly `Links` workflow: internal targets are
-  checked on every push, every external host once a week.
+  checked on every push, every external host once a week. Its first run found two
+  real 404s — this site and `a2z`, neither deployed — so `tools/known-missing.txt`
+  records a link that is expected to fail, with the reason, and warns instead of
+  failing. When Pages is enabled the run says so, and the line comes out.
 
 ### Fixed
 

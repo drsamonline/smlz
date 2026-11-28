@@ -125,6 +125,8 @@ vendor/export-kit.js  the ZIP writer and CRC-32 from drsamonline/export-kit
 test-node.js          headless tests for the engine (node test-node.js)
 browser-test.js       end-to-end tests in headless Chrome (node browser-test.js)
 NOTICE                what came from where
+manifest.webmanifest  the install metadata
+sw.js                 the service worker: the shell, cached
 PROJECT_OVERVIEW.md   the boundary this repository keeps
 PENDING.md            the ledger: shipped, blocked, queued, every enhancement
 CHANGELOG.md          every release and what it changed

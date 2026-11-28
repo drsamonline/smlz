@@ -71,7 +71,7 @@
 | S56 | Dropping a folder walks it into relative paths | `browser-test.js` "a dropped folder is walked"; the walk's own re-entrancy guard |
 | S57 | Installable and offline: `manifest.webmanifest`, two PNG icons, `sw.js` caching the shell | `browser-test.js` "the manifest and the service worker make it installable and offline" — reloads with the network off |
 | S58 | Rename and reorder before packing, kept per File so order cannot desynchronise it | `browser-test.js` "a file can be renamed and moved before packing" |
-| S59 | `tools/check_links.py` and a weekly `Links` workflow; the 404 page moved to the publishing root, where Pages will serve it | `python3 tools/check_links.py --offline` → "every link checked here is fine" |
+| S59 | `tools/check_links.py` and a weekly `Links` workflow; the 404 page moved to the publishing root, where Pages will serve it | the first CI run found two real 404s (`smlz`, `a2z` — both sites undeployed); `tools/known-missing.txt` records them as warnings with the reason |
 | S60 | Every job carries a token: a superseded run cannot touch the screen, and the delayed redraw after a job is gone | three consecutive browser runs, 19/19 each, after three different flaky failures |
 
 ## 2. Blocked on the owner

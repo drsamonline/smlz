@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PAGES = ["index.html", "404.html", "docs/pending.html"]
 ATTR = re.compile(r'(?:href|src)\s*=\s*"([^"]+)"', re.IGNORECASE)
 TIMEOUT = 20
+KNOWN = ROOT / "tools" / "known-missing.txt"
 
 
 def links_of(path: Path) -> list[str]:
@@ -53,6 +54,21 @@ def check_internal(page: Path, link: str) -> str | None:
     if not resolved.exists():
         return f"{page.name}: {link} does not exist ({resolved.relative_to(ROOT)})"
     return None
+
+
+def known_missing() -> dict[str, str]:
+    """Links that are expected to fail, and why. A known one warns instead of failing."""
+    if not KNOWN.exists():
+        return {}
+    known = {}
+    for line in KNOWN.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line.startswith("#") or "://" not in line:
+            continue
+        parts = line.lstrip("#").split(None, 1)
+        if len(parts) == 2 and parts[0].startswith("http"):
+            known[parts[0]] = parts[1].strip()
+    return known
 
 
 def check_external(url: str) -> str | None:
@@ -98,14 +114,24 @@ def main(argv: list[str]) -> int:
             elif kind == "external":
                 external.setdefault(link, []).append(name)
 
+    warnings: list[str] = []
     if not offline:
+        known = known_missing()
         for url in sorted(external):
             finding = check_external(url)
-            if finding:
+            if not finding:
+                if url in known:
+                    warnings.append(f"{url} answers now — remove its line from tools/known-missing.txt")
+                continue
+            if url in known:
+                warnings.append(f"{url}: {finding.split(': ', 1)[-1]} — known: {known[url]}")
+            else:
                 problems.append(finding)
 
     print(f"{len(PAGES)} pages, {internal} internal links, {len(external)} external")
     print("mode: " + ("offline (internal targets only)" if offline else "network"))
+    for warning in warnings:
+        print("  WARN " + warning)
     for problem in problems:
         print("  FAIL " + problem)
     if problems:
