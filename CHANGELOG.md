@@ -11,6 +11,36 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.8.0 — 2026-11-29
+
+Split archives, a library out of the screen, and errors that say what to do.
+
+### Added
+
+- **Split archives.** `x.z01 … x.zip` (Info-ZIP) and `x.001 …` are joined in
+  order: the four-byte marker at the head of every volume after the first is
+  stripped, and the directory offset — which points into the last volume, not at
+  the joined stream — is derived from the record itself. Verified against a real
+  `zip -s 64k` set.
+- **`lib.js`.** Filtering, sorting, sample offsets, the next step of an error and
+  manifest assembly moved out of `app.js` into pure functions, so node tests them
+  instead of only a browser. Classic script, not a module: the app is opened over
+  `file://`, where an ES module import is refused.
+- **A next step on every error.** The message still says what happened; a second
+  line says what to do about it.
+
+### Changed
+
+- A drop or a pick while a job is running is announced ("still working") instead
+  of being silently discarded.
+
+### Fixed
+
+- The browser suite raced its own downloads: it read files as soon as the name
+  appeared, sometimes getting half a file and blaming the app. It now waits for
+  the size to settle, and waits for the app to go idle between checks. Five
+  consecutive runs are clean.
+
 ## 1.7.0 — 2026-11-29
 
 A floor under the engine, and a check that the family still points at itself.

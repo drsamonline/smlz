@@ -360,6 +360,63 @@
     return plain.subarray(12);
   }
 
+  /* --------------------------------------------------------- split archives */
+
+  /* A split archive is one stream cut into volumes: `x.z01, x.z02, x.zip` from
+     Info-ZIP, or `x.001, x.002` from other tools. Joined back in order it is an
+     ordinary archive, so this only has to put the pieces in the right order and
+     refuse to guess when the set is incomplete. */
+  function volumeOf(name) {
+    var match = /^(.*)\.z(\d{2})$/i.exec(name);
+    if (match) return { base: match[1].toLowerCase(), order: parseInt(match[2], 10), numbered: true };
+    match = /^(.*)\.(\d{3})$/i.exec(name);
+    if (match) return { base: match[1].toLowerCase(), order: parseInt(match[2], 10), numbered: true };
+    match = /^(.*)\.zip$/i.exec(name);
+    if (match) return { base: match[1].toLowerCase(), order: Infinity, numbered: false };
+    return null;
+  }
+
+  /* parts: [{ name, data }] -> { joined: [{ name, data, volumes }], rest: [parts] } */
+  function joinVolumes(parts) {
+    var groups = {}, rest = [], i;
+
+    (parts || []).forEach(function (part) {
+      var key = volumeOf(part.name || "");
+      if (!key) { rest.push(part); return; }
+      if (!groups[key.base]) groups[key.base] = [];
+      groups[key.base].push({ part: part, order: key.order, numbered: key.numbered });
+    });
+
+    var joined = [];
+    Object.keys(groups).forEach(function (base) {
+      var members = groups[base];
+      var numbered = members.filter(function (m) { return m.numbered; });
+      if (members.length < 2 || !numbered.length) {
+        members.forEach(function (m) { rest.push(m.part); });
+        return;
+      }
+      members.sort(function (a, b) { return a.order - b.order; });
+      /* Every volume after the first starts with the four-byte split marker
+         PK\x07\x08. It is not part of the stream, so it comes off. */
+      var pieces = members.map(function (member, index) {
+        var bytes = toBytes(member.part.data);
+        if (index > 0 && bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b &&
+            bytes[2] === 0x07 && bytes[3] === 0x08) {
+          return bytes.subarray(4);
+        }
+        return bytes;
+      });
+      joined.push({
+        name: base + ".zip",
+        data: concat(pieces),
+        volumes: members.length
+      });
+    });
+
+    return { joined: joined, rest: rest };
+  }
+  A.joinVolumes = joinVolumes;
+
   /* ------------------------------------------------------------- zip reader */
 
   function u16(b, o) { return b[o] | (b[o + 1] << 8); }
@@ -419,7 +476,9 @@
     var eocd = findEOCD(b);
     if (eocd < 0) throw new Error("This ZIP has no end-of-central-directory record. It is truncated or not a ZIP.");
 
-    var count = u16(b, eocd + 10);
+    /* +8 is the total entry count; +10 is the count on the last disk. They agree
+       for an ordinary archive and only +8 is right for a joined split one. */
+    var count = u16(b, eocd + 8);
     var commentLength = u16(b, eocd + 20);
     var cdSize = u32(b, eocd + 12);
     var cdOffset = u32(b, eocd + 16);
@@ -436,6 +495,15 @@
           cdOffset = u64(b, z64 + 48);
         }
       }
+    }
+    /* A split archive records the directory offset relative to the volume it
+       sits in, so after joining it points at the wrong place. Find the real one
+       by walking back to the last central-directory header. */
+    if (cdOffset + 4 > b.length || u32(b, cdOffset) !== 0x02014b50) {
+      /* The directory ends where the record begins, less any comment. That is
+         exact, whereas scanning backwards can land on a later entry header. */
+      var candidate = eocd - commentLength - cdSize;
+      if (candidate >= 0 && u32(b, candidate) === 0x02014b50) cdOffset = candidate;
     }
     if (cdOffset + cdSize > b.length) {
       throw new Error("This ZIP's directory points past the end of the file. It is truncated.");

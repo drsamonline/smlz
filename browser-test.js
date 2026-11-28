@@ -13,6 +13,7 @@ const path = require("path");
 const puppeteer = require("puppeteer-core");
 const http = require("http");
 const crypto = require("crypto");
+const { execFileSync } = require("child_process");
 const Archive = require("./archive.js");
 const { AES256_ZIP } = require("./tests/fixtures.js");
 
@@ -69,6 +70,56 @@ function waitForFile(dir, match, timeout = 20000) {
       setTimeout(poll, 120);
     })();
   });
+}
+
+/* Wait until no job is running. Not "the button is clickable": it is legitimately
+   disabled when nothing is selected, which is not the same thing as busy. */
+async function settle(page) {
+  /* The cancel button is shown for exactly as long as a job runs. The progress
+     panel is not: it stays at 100% afterwards, showing the outcome, which is the
+     behaviour we want and therefore not a signal of busy. */
+  await page.waitForFunction(() => {
+    const cancel = document.getElementById("cancelBtn");
+    return !cancel || cancel.hidden;
+  }, { timeout: 20000 }).catch(async error => {
+    const state = await page.evaluate(() => ({
+      cancelHidden: document.getElementById("cancelBtn").hidden,
+      progressHidden: document.getElementById("progressWrap").hidden,
+      status: document.getElementById("statusText").textContent,
+      message: document.getElementById("message").textContent.slice(0, 90),
+      button: document.getElementById("buttonText").textContent,
+      rows: document.querySelectorAll("#fileList .row").length
+    }));
+    throw new Error("app never went idle: " + JSON.stringify(state));
+  });
+}
+
+/* A download is complete when its size stops changing. Reading it as soon as the
+   name appears is how a test reads half a file and blames the app. */
+function readWhenComplete(file, timeout = 15000) {
+  const started = Date.now();
+  let last = -1;
+  while (Date.now() - started < timeout) {
+    if (fs.existsSync(file)) {
+      const size = fs.statSync(file).size;
+      if (size > 0 && size === last) return fs.readFileSync(file);
+      last = size;
+    }
+  }
+  throw new Error("download never settled: " + file);
+}
+
+/* A download is complete when the browser has stopped writing it. Copy only a
+   file that has a size, and say so if it never gets one. */
+function copyWhenComplete(src, dest, timeout = 10000) {
+  const started = Date.now();
+  while (Date.now() - started < timeout) {
+    if (fs.existsSync(src) && fs.statSync(src).size > 0) {
+      fs.copyFileSync(src, dest);
+      if (fs.statSync(dest).size > 0) return dest;
+    }
+  }
+  throw new Error("never got a complete copy of " + src);
 }
 
 function reset(dir) {
@@ -132,7 +183,7 @@ function reset(dir) {
     await page.select("#zipMethod", "DEFLATE");
     await page.click("#mainBtn");
     const file = await waitForFile(DL, /\.zip$/);
-    const bytes = new Uint8Array(fs.readFileSync(file));
+    const bytes = new Uint8Array(readWhenComplete(file));
     const opened = await Archive.open(bytes);
     const names = opened.entries.map(e => e.path).sort();
     if (names.join(",") !== "notes.txt,table.csv") throw new Error("unexpected entries: " + names);
@@ -141,7 +192,7 @@ function reset(dir) {
     if (Buffer.compare(Buffer.from(notes), original) !== 0) throw new Error("notes.txt came back changed");
     const stats = await page.$eval("#stats", el => el.hidden);
     if (stats) throw new Error("compression stats were not shown");
-    fs.copyFileSync(file, path.join(FILES, "roundtrip.zip"));
+    copyWhenComplete(file, path.join(FILES, "roundtrip.zip"));
   });
 
   await check("TAR.GZ is built and downloads", async () => {
@@ -149,7 +200,7 @@ function reset(dir) {
     await page.select("#archiveFormat", "TAR.GZ");
     await page.click("#mainBtn");
     const file = await waitForFile(DL, /\.tar\.gz$/);
-    const opened = await Archive.open(new Uint8Array(fs.readFileSync(file)));
+    const opened = await Archive.open(new Uint8Array(readWhenComplete(file)));
     if (opened.format !== "tar.gz") throw new Error("format read as " + opened.format);
     const names = opened.entries.map(e => e.path).sort();
     if (names.join(",") !== "notes.txt,table.csv") throw new Error("unexpected entries: " + names);
@@ -160,7 +211,7 @@ function reset(dir) {
     await page.select("#archiveFormat", "GZIP");
     await page.click("#mainBtn");
     const file = await waitForFile(DL, /\.gz$/);
-    const info = Archive.gzipInfo(new Uint8Array(fs.readFileSync(file)));
+    const info = Archive.gzipInfo(new Uint8Array(readWhenComplete(file)));
     if (info.name !== "notes.txt") throw new Error("name inside stream was " + JSON.stringify(info.name));
   });
 
@@ -175,7 +226,7 @@ function reset(dir) {
     if (!/notes\.txt/.test(rows)) throw new Error("entry rows missing: " + rows);
     await page.click("#mainBtn");
     const file = await waitForFile(DL, /^smlz-unpacked\.zip$/);
-    const opened = await Archive.open(new Uint8Array(fs.readFileSync(file)));
+    const opened = await Archive.open(new Uint8Array(readWhenComplete(file)));
     const names = opened.entries.map(e => e.path).sort();
     if (!names.includes("smlz-manifest.json")) throw new Error("manifest missing from the ZIP: " + names);
     if (!names.includes("notes.txt") || !names.includes("table.csv")) throw new Error("files missing: " + names);
@@ -208,6 +259,7 @@ function reset(dir) {
 
   await check("an entry can be left out of the unpack", async () => {
     reset(DL);
+    await settle(page);
     const three = Archive.tarWrite([
       { name: "keep-one.txt", data: new TextEncoder().encode("one\n") },
       { name: "keep-two.txt", data: new TextEncoder().encode("two\n") },
@@ -230,7 +282,7 @@ function reset(dir) {
 
     await page.click("#mainBtn");
     const file = await waitForFile(DL, /^smlz-unpacked\.zip$/);
-    const opened = await Archive.open(new Uint8Array(fs.readFileSync(file)));
+    const opened = await Archive.open(new Uint8Array(readWhenComplete(file)));
     const names = opened.entries.map(e => e.path).sort();
     if (names.includes("leave-me-out.txt")) throw new Error("the excluded entry was written: " + names);
     if (!names.includes("keep-one.txt") || !names.includes("keep-two.txt")) throw new Error("kept entries missing: " + names);
@@ -239,6 +291,7 @@ function reset(dir) {
 
   await check("the archive is checked against its own contents before download", async () => {
     reset(DL);
+    await settle(page);
     await page.click("#compressMode");
     await page.select("#archiveFormat", "ZIP");
     const input = await page.$("#fileInput");
@@ -290,6 +343,7 @@ function reset(dir) {
 
   await check("an encrypted ZIP asks for its password and opens with it", async () => {
     reset(DL);
+    await settle(page);
     await page.click("#extractMode");
     const input = await page.$("#fileInput");
     await input.uploadFile(path.join(FILES, "encrypted-aes256.zip"));
@@ -308,7 +362,7 @@ function reset(dir) {
     await page.type("#password", "correct horse");
     await page.click("#mainBtn");
     const file = await waitForFile(DL, /\.zip$/);
-    const opened = await Archive.open(new Uint8Array(fs.readFileSync(file)));
+    const opened = await Archive.open(new Uint8Array(readWhenComplete(file)));
     const note = opened.entries.find(e => e.path === "secret/note.txt");
     const body = Buffer.from(await note.getBytes()).toString();
     if (body !== "encrypted with AES-256\n") throw new Error("decrypted body: " + JSON.stringify(body));
@@ -316,6 +370,7 @@ function reset(dir) {
 
   await check("verify mode checks files against a manifest", async () => {
     reset(DL);
+    await settle(page);
     /* Make a manifest the honest way: unpack something, then hand the result back. */
     const source = path.join(FILES, "verify-source");
     fs.mkdirSync(source, { recursive: true });
@@ -417,6 +472,7 @@ function reset(dir) {
 
   await check("a file can be renamed and moved before packing", async () => {
     reset(DL);
+    await settle(page);
     /* Start from an empty selection: an earlier check may have left files behind,
        and a duplicate upload is skipped by name, size and mtime. */
     await page.click("#extractMode");
@@ -448,7 +504,7 @@ function reset(dir) {
 
     await page.click("#mainBtn");
     const file = await waitForFile(DL, /\.zip$/);
-    const opened = await Archive.open(new Uint8Array(fs.readFileSync(file)));
+    const opened = await Archive.open(new Uint8Array(readWhenComplete(file)));
     const names = opened.entries.map(e => e.path);
     if (names.join(",") !== "table.csv,renamed.txt") throw new Error("entries: " + names.join(","));
     const body = Buffer.from(await opened.entries[1].getBytes()).toString();
@@ -471,6 +527,49 @@ function reset(dir) {
     await page.select("#langSelect", "en");
     await page.waitForFunction(() => document.querySelector("#compressMode span").textContent === "Compress", { timeout: 5000 });
     if (await label() !== "Compress") throw new Error("did not return to English");
+  });
+
+  await check("an error says what to do next, not only what happened", async () => {
+    const truncated = path.join(FILES, "truncated.zip");
+    const whole = readWhenComplete(path.join(FILES, "roundtrip.zip"));
+    fs.writeFileSync(truncated, whole.subarray(0, Math.floor(whole.length / 2)));
+
+    await page.click("#extractMode");
+    const input = await page.$("#fileInput");
+    await input.uploadFile(truncated);
+    await page.waitForFunction(() => {
+      const box = document.getElementById("message");
+      return box && !box.hidden && document.querySelector("#message .nextstep");
+    }, { timeout: 15000 });
+    const step = await page.$eval("#message .nextstep", el => el.textContent);
+    if (!/incomplete|whole file/i.test(step)) throw new Error("next step reads: " + step);
+  });
+
+  await check("a split archive is joined from its volumes", async () => {
+    /* Info-ZIP can cut one archive into volumes; use it when it is here. */
+    let made = false;
+    try {
+      const dir = path.join(FILES, "volumes");
+      fs.rmSync(dir, { recursive: true, force: true });
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, "big.bin"), crypto.randomBytes(200 * 1024));
+      execFileSync("zip", ["-q", "-s", "64k", "split.zip", "big.bin"], { cwd: dir });
+      made = fs.existsSync(path.join(dir, "split.z01"));
+    } catch (error) {
+      console.log("       skip zip is not available");
+      return;
+    }
+    if (!made) { console.log("       skip the archive did not split"); return; }
+
+    await page.click("#extractMode");
+    const input = await page.$("#fileInput");
+    await input.uploadFile(
+      path.join(FILES, "volumes", "split.z01"),
+      path.join(FILES, "volumes", "split.zip")
+    );
+    await page.waitForFunction(() => document.querySelectorAll("#fileList .row").length === 1, { timeout: 20000 });
+    const name = await page.$eval("#fileList .row .what b", el => el.textContent);
+    if (name !== "big.bin") throw new Error("entry: " + name);
   });
 
   await check("a file that is not an archive is refused in words", async () => {

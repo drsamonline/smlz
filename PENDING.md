@@ -4,7 +4,7 @@
 |---|---|
 | Repository | https://github.com/drsamonline/smlz |
 | This page, rendered | https://drsamonline.github.io/smlz/pending.html (needs Pages enabled — see B01) |
-| Version | 1.7.0 |
+| Version | 1.8.0 |
 | Owner | Dr Sohil Momin — sohilmomin2000@gmail.com |
 | Updated | 2026-11-29 |
 | Rule | A row is only in **Shipped** with a command or a commit behind it. Everything else is a claim, and claims live in the other sections. |
@@ -82,6 +82,10 @@
 | S66 | Coverage floor on the engine in CI: 88% lines, 90% functions, 80% branches (measured 90.0 / 94.1 / 84.3) | `npx c8 --check-coverage …` in the engine job |
 | S67 | Unix modes read from a ZIP's external attributes and shown when they are not 0644; TAR keeps the mode it is given | `test-node.js` "a Unix mode in a ZIP's external attributes" |
 | S68 | `--fleet`: every member's nav walked, every link in every copy checked, and each nav checked for smlz | `python3 tools/check_links.py --fleet --from-dir /tmp/navs --offline` → 7 navs, 11–12 links each |
+| S69 | Split archives: `x.z01…x.zip` and `x.001…` are joined, the per-volume marker stripped and the directory found | `test-node.js` split-volume check; `browser-test.js` "a split archive is joined" against a real `zip -s` set |
+| S70 | `lib.js` — filtering, sorting, sampling, next-step and manifest assembly out of the DOM, tested in node | `test-node.js` four library checks |
+| S71 | An error carries a next step, and a drop while a job runs is announced instead of swallowed | `browser-test.js` "an error says what to do next" |
+| S72 | The browser suite stopped racing its own downloads (`settle`, `readWhenComplete`) — five clean runs in a row | five consecutive runs, 22/22 |
 
 ## 2. Blocked on the owner
 
@@ -110,7 +114,6 @@
 | E09 | Raw vs zlib-wrapped DEFLATE as an explicit choice | the app writes zlib-wrapped and reads both | S | Low | none |
 | E11 | Detect `.hzpkg` (heavenzip) by magic and name it | one more fleet format recognised instead of "unknown" | S | Med | none |
 | F01 | **E11 withdrawn.** `.hzpkg` has no magic of its own — read heavenzip's `src/orchestrator/detector.cpp`: it detects the *input* type, and `compress` writes the last tool's output plus a `.hzpipeline` sidecar. There is nothing for a browser to sniff, so the honest answer is that smlz cannot recognise one. | a wrong signature would be worse than no signature | — | — | — |
-| E13 | Multi-volume archives (`.z01`, `.001`) read by concatenation | common in the wild | M | Low | none |
 | E15 | Zstandard / Brotli read+write via WASM | would break the zero-dependency rule | L | High | D01 |
 | E16 | 7z / RAR reading via WASM | same | XL | Med | D01 |
 | E17 | XZ / bzip2 reading via WASM | same | L | Med | D01 |
@@ -124,7 +127,6 @@
 | E30 | Remember the last format and method | theme is remembered, the choice is not | S | Low | none |
 | E31 | Paste files from the clipboard | screenshots into a ZIP | S | Low | none |
 | E32 | Per-file progress and a time estimate | one bar, no notion of which file | M | Med | none |
-| E34 | Error copy with a per-format next step | errors are honest but not always actionable | S | Med | none |
 | E35 | Entry preview for text and images before download | inspecting without extracting | M | Low | none |
 
 ## 6. Enhancements — tests and CI
@@ -140,7 +142,6 @@
 | E52 | `docs/FINDINGS.md`: measured ratio and time for a corpus | the README quotes ziptastic's numbers, never smlz's | M | High | none |
 | E53 | kosh's `test_elf_is_the_running_interpreter` fails on macOS and Windows | pre-existing, red CI in a sibling | S | Med | D03 |
 | E54 | compfactory's README says "four repositories and this coordinator; there is no fifth" | smlz is now in its nav | S | Med | D02 |
-| E55 | Split `app.js` (25 KB) into view + actions modules | one file is fine now, not at E20–E27 | M | Low | none |
 | E56 | A `smlz` CLI parity wrapper for kosh | would duplicate kosh; likely a no | S | Low | D04 |
 
 ## 8. Decisions needed
@@ -190,3 +191,6 @@
 | 2026-11-29 | `node browser-test.js` after this pass | 20 passed, 0 failed |
 | 2026-11-29 | `npx c8 --check-coverage` on `archive.js` | 90.0% lines, 94.1% functions, 84.3% branches |
 | 2026-11-29 | `python3 tools/check_links.py --fleet --from-dir` | 7 navs walked; all list smlz; a2z has no page yet |
+| 2026-11-29 | `node test-node.js` after this pass | 43 passed, 0 failed |
+| 2026-11-29 | `node browser-test.js` five times | 22/22 each |
+| 2026-11-29 | `node tools/bench.js --write` | table refreshed after the engine changes |

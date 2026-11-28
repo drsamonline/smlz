@@ -854,3 +854,5 @@ footer a:hover { color: var(--primary); }
   cursor: pointer;
 }
 .langpick select:hover { color: var(--primary); border-color: var(--primary); }
+/* the line under an error that says what to do next */
+.nextstep { display: block; margin-top: 3px; font-weight: 500; color: var(--muted); }

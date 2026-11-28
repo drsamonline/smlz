@@ -29,6 +29,7 @@
 
   var $ = function (id) { return document.getElementById(id); };
   var fmt = A.human;
+  var LIB = window.SMLZLib || { visible: function (entries) { return entries; }, sampleOffsets: function (size) { return [[0, size]]; }, nextStep: function () { return ""; }, manifestOf: function () { return {}; } };
   var I18N = window.I18N || { t: function (text) { return text; }, apply: function () {}, setLang: function () {}, guess: function () { return "en"; }, lang: function () { return "en"; } };
   var t = function (text) { return I18N.t(text); };
 
@@ -52,6 +53,14 @@
     var box = $("message");
     box.replaceChildren();
     box.append(document.createTextNode(text));
+    var step = LIB.nextStep(text);
+    if (step) {
+      var hint = document.createElement("span");
+      hint.className = "nextstep";
+      hint.textContent = step;
+      box.append(document.createTextNode(" "));
+      box.append(hint);
+    }
     if (link) {
       box.append(document.createTextNode(" "));
       var a = document.createElement("a");
@@ -234,14 +243,7 @@
 
   function visibleEntries() {
     if (!state.opened) return [];
-    var needle = state.filter.trim().toLowerCase();
-    var entries = state.opened.entries.filter(function (entry) {
-      return !needle || entry.path.toLowerCase().indexOf(needle) !== -1;
-    });
-    if (state.sort === "size") entries.sort(function (a, b) { return (b.size || 0) - (a.size || 0); });
-    else if (state.sort === "size-asc") entries.sort(function (a, b) { return (a.size || 0) - (b.size || 0); });
-    else entries.sort(function (a, b) { return a.path.localeCompare(b.path); });
-    return entries;
+    return LIB.visible(state.opened.entries, state.filter, state.sort);
   }
 
   function drawRows() {
@@ -552,7 +554,11 @@
   /* ------------------------------------------------------------ file intake */
 
   function addFiles(fileList, fromFolder) {
-    if (state.busy) return;
+    if (state.busy) {
+      /* A drop while a job is running used to vanish without a word. */
+      showMessage("Still working on the last job. One at a time — drop these when it finishes.");
+      return;
+    }
     var incoming = Array.prototype.slice.call(fileList || []);
     if (!incoming.length) return;
     clearMessage();
@@ -612,11 +618,10 @@
   var estimateToken = 0;
 
   function sampleOf(file) {
-    var want = 64 * 1024;
-    if (file.size <= want * 3) return bytesOf(file);
-    var offsets = [0, Math.max(0, Math.floor(file.size / 2 - want / 2)), Math.max(0, file.size - want)];
-    return Promise.all(offsets.map(function (offset) {
-      return file.slice(offset, offset + want).arrayBuffer();
+    var ranges = LIB.sampleOffsets(file.size, 64 * 1024);
+    if (ranges.length === 1) return bytesOf(file);
+    return Promise.all(ranges.map(function (range) {
+      return file.slice(range[0], range[1]).arrayBuffer();
     })).then(function (buffers) {
       var total = buffers.reduce(function (sum, buffer) { return sum + buffer.byteLength; }, 0);
       var out = new Uint8Array(total), at = 0;
@@ -656,25 +661,47 @@
     state.busy = true;
     state.cancelled = false;
     var job = ++state.job;
-    $("cancelBtn").hidden = false;
     draw();
     progress(8, "Reading the archive…");
 
-    var combined = [];
-    var comment = "";
-    var formats = [];
-    var skipped = [];
-    var sources = state.files.length;
-    var chain = Promise.resolve();
+    var parts = [];
 
-    state.files.forEach(function (file, index) {
-      chain = chain.then(function () {
+    var read = state.files.reduce(function (chain, file, index) {
+      return chain.then(function () {
         checkpoint();
-        progress(8 + Math.round((index / sources) * 60), "Reading " + file.name + "…");
+        progress(8 + Math.round((index / state.files.length) * 40), "Reading " + file.name + "…");
         return bytesOf(file).then(function (bytes) {
-          var kind = A.detect(bytes);
-          return A.open(bytes).then(function (result) {
-            var prefix = sources > 1 ? file.name.replace(/\.[^.]+$/, "") + "/" : "";
+          parts.push({ name: packName(file), data: bytes, source: file.name });
+        });
+      });
+    }, Promise.resolve());
+
+    read.then(function () {
+      checkpoint();
+      /* Volumes of one split archive are put back together before anything is
+         opened; the rest are opened as they are. */
+      var sets = A.joinVolumes(parts.map(function (part) {
+        return { name: part.name, data: part.data };
+      }));
+      var sources = sets.joined.map(function (joined) {
+        return { name: joined.name, data: joined.data, volumes: joined.volumes };
+      }).concat(sets.rest.map(function (part) {
+        return { name: part.name, data: part.data };
+      }));
+
+      var combined = [];
+      var formats = [];
+      var comment = "";
+      var skipped = [];
+      var multiple = sources.length > 1;
+
+      return sources.reduce(function (chain, source, index) {
+        return chain.then(function () {
+          checkpoint();
+          progress(45 + Math.round((index / sources.length) * 40), "Opening " + source.name + "…");
+          var kind = A.detect(source.data);
+          return A.open(source.data).then(function (result) {
+            var prefix = multiple ? source.name.replace(/\.[^.]+$/, "") + "/" : "";
             result.entries.forEach(function (entry) {
               combined.push({
                 path: A.safePath(prefix + entry.path),
@@ -684,7 +711,7 @@
                 mode: entry.mode,
                 encrypted: entry.encrypted,
                 aes: entry.aes,
-                source: sources > 1 ? file.name : "",
+                source: multiple ? source.name : "",
                 getBytes: entry.getBytes
               });
             });
@@ -694,35 +721,36 @@
                 skipped.push(item.name + " (" + item.label + ")");
               });
             }
+            if (source.volumes) {
+              skipped.push(source.volumes + " volumes joined into " + source.name);
+            }
             formats.push(result.format);
             return result.format;
           }, function (error) {
             var reason = kind.decodable ? (error.message || "could not be read.") : (kind.reason || "not a format SMLZ can unpack.");
-            throw new Error(file.name + ": " + reason);
+            throw new Error(source.name + ": " + reason);
           });
         });
+      }, Promise.resolve()).then(function () {
+        if (job !== state.job) return;
+        var unpacked = combined.reduce(function (sum, entry) { return sum + (entry.size || 0); }, 0);
+        if (unpacked > MAX_OUTPUT) {
+          throw new Error("This unpacks to " + fmt(unpacked) + ", past the 250 MB safety limit for one run.");
+        }
+        state.opened = {
+          entries: combined,
+          sources: sources.length,
+          format: formats.join(" + ") || "archive",
+          comment: comment,
+          skipped: skipped
+        };
+        state.selected = new Set(combined.map(function (entry) { return entry.path; }));
+        $("report").hidden = true;
+        $("stats").hidden = true;
+        state.busy = false;
+        hideProgress();
+        draw();
       });
-    });
-
-    chain.then(function () {
-      if (job !== state.job) return;
-      var unpacked = combined.reduce(function (sum, entry) { return sum + (entry.size || 0); }, 0);
-      if (unpacked > MAX_OUTPUT) {
-        throw new Error("This unpacks to " + fmt(unpacked) + ", past the 250 MB safety limit for one run.");
-      }
-      state.opened = {
-        entries: combined,
-        sources: sources,
-        format: formats.join(" + ") || "archive",
-        comment: comment,
-        skipped: skipped
-      };
-      state.selected = new Set(combined.map(function (entry) { return entry.path; }));
-      $("report").hidden = true;
-      $("stats").hidden = true;
-      state.busy = false;
-      hideProgress();
-      draw();
     }).catch(function (error) {
       if (job !== state.job) return;
       state.opened = null;
@@ -917,14 +945,11 @@
 
     return chain.then(function () {
       checkpoint();
-      var json = JSON.stringify({
-        tool: "smlz",
+      var json = JSON.stringify(LIB.manifestOf({
         version: A.version,
-        created: new Date().toISOString(),
         source: state.files.map(function (file) { return file.name; }),
-        format: state.opened.format,
-        entries: manifest
-      }, null, 2);
+        format: state.opened.format
+      }, manifest), null, 2);
 
       if (individual) {
         if (prepared.length > MAX_INDIVIDUAL) {
@@ -1181,7 +1206,7 @@
   } catch (e) { /* private mode: the system preference is enough */ }
 
   /* the source, zipped, from the same folder this page was served from */
-  var PROJECT_FILES = ["index.html", "theme.css", "styles.css", "archive.js", "strings.js", "app.js", "sw.js", "manifest.webmanifest", "vendor/export-kit.js", "README.md"];
+  var PROJECT_FILES = ["index.html", "theme.css", "styles.css", "archive.js", "lib.js", "strings.js", "app.js", "sw.js", "manifest.webmanifest", "vendor/export-kit.js", "README.md"];
 
   $("downloadProject").addEventListener("click", function () {
     var button = $("downloadProject");

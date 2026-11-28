@@ -9,11 +9,11 @@ not, and they are printed as one run rather than as a benchmark.
 <!-- bench:start -->
 | file | original | ZIP deflate | ZIP store | TAR | TAR.GZ | GZIP |
 |---|---|---|---|---|---|---|
-| prose 2 MB | 2048 KB | 15.5% (88 ms) | 100.0% | 100.1% | 15.5% (75 ms) | 15.5% |
-| csv 1 MB | 383 KB | 24.4% (24 ms) | 100.0% | 100.5% | 24.4% (19 ms) | 24.3% |
-| json 1 MB | 1024 KB | 11.2% (29 ms) | 100.0% | 100.2% | 11.2% (33 ms) | 11.2% |
-| random 1 MB | 1024 KB | 100.0% (92 ms) | 100.0% | 100.1% | 100.0% (92 ms) | 100.0% |
-| gzip of noise 1 MB | 1024 KB | 100.0% (67 ms) | 100.0% | 100.2% | 100.0% (67 ms) | 100.0% |
+| prose 2 MB | 2048 KB | 15.5% (87 ms) | 100.0% | 100.1% | 15.5% (71 ms) | 15.5% |
+| csv 1 MB | 383 KB | 24.4% (22 ms) | 100.0% | 100.5% | 24.4% (22 ms) | 24.3% |
+| json 1 MB | 1024 KB | 11.2% (29 ms) | 100.0% | 100.2% | 11.2% (30 ms) | 11.2% |
+| random 1 MB | 1024 KB | 100.0% (94 ms) | 100.0% | 100.1% | 100.0% (85 ms) | 100.0% |
+| gzip of noise 1 MB | 1024 KB | 100.0% (90 ms) | 100.0% | 100.2% | 100.0% (85 ms) | 100.0% |
 
 Measured 2026-11-28 on Node 20.20.2 / linux-x64. Sizes are the share of the original; times are one run, not a benchmark.
 <!-- bench:end -->

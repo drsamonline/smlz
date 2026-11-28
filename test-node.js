@@ -12,6 +12,7 @@ const assert = require("assert");
 const Archive = require("./archive.js");
 const Export = require("./vendor/export-kit.js");
 const { AES256_ZIP, AES128_ZIP, ZIPC_ZIP } = require("./tests/fixtures.js");
+const LIB = require("./lib.js");
 
 let passed = 0;
 const failures = [];
@@ -510,6 +511,98 @@ function textOf(bytes) {
     const tar = Archive.tarWrite([{ name: "run.sh", data: bytesOf("#!/bin/sh\n"), mode: 0o755 }]);
     const entries = Archive.tarRead(tar);
     assert.strictEqual(entries[0].mode & 0o777, 0o755);
+  });
+
+  await test("split volumes are joined in order and open as one archive", async () => {
+    /* Built the way Info-ZIP does it: the stream cut into volumes, every volume
+       after the first prefixed with PK\x07\x08, and the directory offset left
+       pointing into the last volume rather than at the joined stream. */
+    const files = [
+      { name: "one.txt", data: bytesOf("first\n") },
+      { name: "two.txt", data: bytesOf("second\n") }
+    ];
+    const whole = Uint8Array.from(await Export.zipCompressed(files));
+    const cut = Math.floor(whole.length / 2);
+    const first = whole.subarray(0, cut);
+    const second = whole.subarray(cut);
+
+    /* The EOCD sits at the end of the last volume; make its offset disk-relative. */
+    const tail = new Uint8Array(second.length);
+    tail.set(second);
+    let eocd = tail.length - 22;
+    while (eocd >= 0 && !(tail[eocd] === 0x50 && tail[eocd + 1] === 0x4b && tail[eocd + 2] === 0x05 && tail[eocd + 3] === 0x06)) eocd--;
+    const cdOffset = (tail[eocd + 16] | (tail[eocd + 17] << 8) | (tail[eocd + 18] << 16) | (tail[eocd + 19] << 24)) >>> 0;
+    const relative = cdOffset - cut;
+    tail[eocd + 16] = relative & 0xff;
+    tail[eocd + 17] = (relative >> 8) & 0xff;
+    tail[eocd + 18] = (relative >> 16) & 0xff;
+    tail[eocd + 19] = (relative >> 24) & 0xff;
+
+    const marked = new Uint8Array(4 + tail.length);
+    marked.set([0x50, 0x4b, 0x07, 0x08], 0);
+    marked.set(tail, 4);
+
+    const joined = Archive.joinVolumes([
+      { name: "set.z01", data: first },
+      { name: "set.zip", data: marked }
+    ]);
+    assert.strictEqual(joined.joined.length, 1);
+    assert.strictEqual(joined.joined[0].volumes, 2);
+    assert.strictEqual(joined.joined[0].name, "set.zip");
+
+    const opened = await Archive.open(joined.joined[0].data);
+    assert.deepStrictEqual(opened.entries.map(e => e.path).sort(), ["one.txt", "two.txt"]);
+    assert.strictEqual(textOf(await opened.entries.find(e => e.path === "one.txt").getBytes()), "first\n");
+  });
+
+  await test("a lone .zip is not mistaken for a volume set", () => {
+    const solo = Archive.joinVolumes([{ name: "solo.zip", data: bytesOf("PK") }]);
+    assert.strictEqual(solo.joined.length, 0);
+    assert.strictEqual(solo.rest.length, 1);
+    const generic = Archive.joinVolumes([
+      { name: "pack.001", data: bytesOf("a") },
+      { name: "pack.002", data: bytesOf("b") }
+    ]);
+    assert.strictEqual(generic.joined.length, 1);
+    assert.strictEqual(generic.joined[0].name, "pack.zip");
+  });
+
+  await test("the entry list filters and sorts as asked", () => {
+    const entries = [
+      { path: "b.txt", size: 10 },
+      { path: "a/deep.csv", size: 300 },
+      { path: "a/deep.txt", size: 20 }
+    ];
+    assert.deepStrictEqual(LIB.visible(entries, "deep", "name").map(e => e.path), ["a/deep.csv", "a/deep.txt"]);
+    assert.deepStrictEqual(LIB.visible(entries, "", "size").map(e => e.path), ["a/deep.csv", "a/deep.txt", "b.txt"]);
+    assert.deepStrictEqual(LIB.visible(entries, "DEEP", "size-asc").map(e => e.path), ["a/deep.txt", "a/deep.csv"]);
+    assert.deepStrictEqual(LIB.visible(entries, "nothing", "name"), []);
+  });
+
+  await test("a sample comes from the head, middle and tail of a large file", () => {
+    assert.deepStrictEqual(LIB.sampleOffsets(100), [[0, 100]]);
+    const ranges = LIB.sampleOffsets(10 * 1024 * 1024);
+    assert.strictEqual(ranges.length, 3);
+    assert.strictEqual(ranges[0][0], 0);
+    assert.ok(ranges[1][0] > ranges[0][1]);
+    assert.strictEqual(ranges[2][1], 10 * 1024 * 1024);
+  });
+
+  await test("an error carries a next step, and an unknown one carries none", () => {
+    assert.match(LIB.nextStep("notes.txt is password-protected. Enter the password to open it."), /Password/);
+    assert.match(LIB.nextStep("This ZIP is truncated."), /incomplete/);
+    assert.match(LIB.nextStep("entry is stored with Zstandard (method 93)"), /7-Zip|kosh/);
+    assert.strictEqual(LIB.nextStep("something nobody predicted"), "");
+  });
+
+  await test("the manifest is assembled from what came out", () => {
+    const manifest = LIB.manifestOf(
+      { version: "1.0.0", source: ["a.zip"], format: "zip" },
+      [{ path: "a.txt", size: 3, crc32: 1, sha256: "ab" }]
+    );
+    assert.strictEqual(manifest.tool, "smlz");
+    assert.strictEqual(manifest.entries[0].sha256, "ab");
+    assert.ok(manifest.created);
   });
 
   await test("human sizes read the way people say them", () => {

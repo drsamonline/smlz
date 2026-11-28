@@ -67,6 +67,7 @@ What that boundary means here, in both directions:
 | Several gzip members | — | yes | `cat a.gz b.gz` reads as the joined data |
 | TAR with very long names | yes | yes | names that fit neither ustar field are written as GNU `L` members |
 | Unix modes | — | yes | read from the ZIP external attributes and shown when not `0644` |
+| Split archives | — | yes | `x.z01…x.zip` and `x.001…` are joined, marker and all |
 
 It also reports what it cannot do, in words, instead of failing quietly: 7Z, RAR,
 XZ, Zstandard, bzip2, CAB, cpio, LZH, ISO 9660 and the CHCE `.dr` stream are named
@@ -123,6 +124,7 @@ index.html            the page
 theme.css             colour, type and shape tokens (light and dark)
 styles.css            the layout, hand-written
 archive.js            the engine: detection, ZIP, TAR, GZIP, DEFLATE, CRC-32, SHA-256
+lib.js                filtering, sorting, sampling, next-step hints — no DOM
 app.js                the screen: state, rendering, downloads
 vendor/export-kit.js  the ZIP writer and CRC-32 from drsamonline/export-kit
 test-node.js          headless tests for the engine (node test-node.js)
