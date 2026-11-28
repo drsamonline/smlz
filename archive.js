@@ -420,9 +420,10 @@
     if (eocd < 0) throw new Error("This ZIP has no end-of-central-directory record. It is truncated or not a ZIP.");
 
     var count = u16(b, eocd + 10);
+    var commentLength = u16(b, eocd + 20);
     var cdSize = u32(b, eocd + 12);
     var cdOffset = u32(b, eocd + 16);
-    var comment = "";
+    var comment = commentLength ? decodeEntryName(b.subarray(eocd + 22, eocd + 22 + commentLength), 0x0800) : "";
 
     /* ZIP64: the fields above are 0xFFFF/0xFFFFFFFF when the real values are larger. */
     if (count === 0xffff || cdOffset === 0xffffffff || cdSize === 0xffffffff) {
@@ -496,7 +497,9 @@
       p += 46 + nameLen + extraLen + commentLen;
     }
     if (!entries.length) throw new Error("This ZIP contains no entries.");
-    A._lastComment = comment;
+    /* The comment lives in the end-of-central-directory record. Attached to the
+       list rather than a global, so two archives cannot overwrite each other. */
+    entries.comment = comment;
     return entries;
   }
   A.zipList = zipList;
@@ -655,6 +658,30 @@
     view.set(bytes.subarray(0, length), offset);
   }
 
+  /* A GNU long-name member: type 'L', the full path as its body, padded to 512. */
+  function gnuLongName(name) {
+    var body = utf8(name + "\0");
+    var header = new Uint8Array(512);
+    var view = header;
+    writeString(view, 0, 100, "././@LongLink");
+    octal(view, 100, 8, 0o644);
+    octal(view, 108, 8, 0);
+    octal(view, 116, 8, 0);
+    octal(view, 124, 12, body.length);
+    octal(view, 136, 12, Math.floor(Date.now() / 1000));
+    header.fill(32, 148, 156);
+    writeString(view, 156, 1, "L");
+    writeString(view, 257, 6, "ustar\0");
+    writeString(view, 263, 2, "00");
+    writeString(view, 265, 32, "user");
+    writeString(view, 297, 32, "group");
+    var sum = 0, k;
+    for (k = 0; k < 512; k++) sum += header[k];
+    writeString(view, 148, 8, sum.toString(8).padStart(6, "0") + "\0 ");
+    var padding = (512 - (body.length % 512)) % 512;
+    return concat([header, body, new Uint8Array(padding)]);
+  }
+
   /* files: [{ name, data, mtime?: Date, mode?: number }] -> Uint8Array */
   function tarWrite(files) {
     var chunks = [], i;
@@ -666,14 +693,21 @@
       var view = header;
       var nameBytes = utf8(name);
 
-      var shortName = name, prefix = "";
+      var shortName = name, prefix = "", longHeader = null;
       if (nameBytes.length > 100) {
         var cut = name.lastIndexOf("/");
-        if (cut < 1 || utf8(name.slice(0, cut)).length > 155 || utf8(name.slice(cut + 1)).length > 100) {
-          throw new Error(name + " is too long for a TAR header. Rename it, or use ZIP.");
+        var fitsPrefix = cut > 0 &&
+          utf8(name.slice(0, cut)).length <= 155 &&
+          utf8(name.slice(cut + 1)).length <= 100;
+        if (fitsPrefix) {
+          prefix = name.slice(0, cut);
+          shortName = name.slice(cut + 1);
+        } else {
+          /* Neither field holds it, so write the name as its own member first —
+             the GNU `L` convention every reader understands. */
+          longHeader = gnuLongName(name);
+          shortName = name.slice(-99);
         }
-        prefix = name.slice(0, cut);
-        shortName = name.slice(cut + 1);
       }
 
       writeString(view, 0, 100, shortName);
@@ -694,6 +728,7 @@
       for (k = 0; k < 512; k++) sum += header[k];
       writeString(view, 148, 8, sum.toString(8).padStart(6, "0") + "\0 ");
 
+      if (longHeader) chunks.push(longHeader);
       chunks.push(header, data);
       var padding = (512 - (data.length % 512)) % 512;
       if (padding) chunks.push(new Uint8Array(padding));
@@ -849,6 +884,7 @@
       return Promise.resolve({
         kind: "archive",
         format: "zip",
+        comment: list.comment || "",
         entries: files.map(function (e) {
           return {
             path: e.name,

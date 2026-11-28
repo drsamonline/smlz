@@ -65,6 +65,7 @@ What that boundary means here, in both directions:
 | DEFLATE | yes | yes | zlib-wrapped or raw, both read |
 | Encrypted ZIP | no | yes | AES-256/192/128 (WinZip AE-1/AE-2) and traditional ZipCrypto |
 | Several gzip members | — | yes | `cat a.gz b.gz` reads as the joined data |
+| TAR with very long names | yes | yes | names that fit neither ustar field are written as GNU `L` members |
 
 It also reports what it cannot do, in words, instead of failing quietly: 7Z, RAR,
 XZ, Zstandard, bzip2, CAB, cpio, LZH, ISO 9660 and the CHCE `.dr` stream are named
@@ -73,7 +74,8 @@ and refused.
 Three modes: **Compress**, **Unpack**, and **Verify** — drop a manifest and the
 files that came out with it, and every SHA-256 is recomputed and compared.
 
-Rename and reorder files before packing; drop a folder and its paths are kept. The
+In English, Hindi or Gujarati — the chrome is translated, the format reference is
+not. Rename and reorder files before packing; drop a folder and its paths are kept. The
 page installs as an app and opens with the network off, because the shell is
 cached the first time it loads.
 
@@ -127,6 +129,7 @@ browser-test.js       end-to-end tests in headless Chrome (node browser-test.js)
 NOTICE                what came from where
 manifest.webmanifest  the install metadata
 sw.js                 the service worker: the shell, cached
+strings.js            the words, in English, Hindi and Gujarati
 PROJECT_OVERVIEW.md   the boundary this repository keeps
 PENDING.md            the ledger: shipped, blocked, queued, every enhancement
 CHANGELOG.md          every release and what it changed

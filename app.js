@@ -29,6 +29,8 @@
 
   var $ = function (id) { return document.getElementById(id); };
   var fmt = A.human;
+  var I18N = window.I18N || { t: function (text) { return text; }, apply: function () {}, setLang: function () {}, guess: function () { return "en"; }, lang: function () { return "en"; } };
+  var t = function (text) { return I18N.t(text); };
 
   var state = {
     mode: "compress",
@@ -163,12 +165,12 @@
     $("compressMode").setAttribute("aria-pressed", String(state.mode === "compress"));
     $("extractMode").setAttribute("aria-pressed", String(extracting));
     $("verifyMode").setAttribute("aria-pressed", String(verifying));
-    $("dropTitle").textContent = verifying
+    $("dropTitle").textContent = t(verifying
       ? "Drop a manifest and the files it describes"
-      : extracting ? "Drop archives to unpack" : "Drop files or a folder to compress";
-    $("dropSubtitle").innerHTML = verifying
-      ? "the <b>smlz-manifest.json</b> plus what came out with it"
-      : 'or <b>browse to choose</b>';
+      : extracting ? "Drop archives to unpack" : "Drop files or a folder to compress");
+    $("dropSubtitle").textContent = verifying
+      ? "smlz-manifest.json + the files it describes"
+      : t("or browse to choose");
     $("compressOptions").hidden = state.mode !== "compress";
     $("zipSettings").hidden = format !== "ZIP";
     $("fileTypeBadges").innerHTML = state.mode === "compress"
@@ -200,26 +202,27 @@
         ? (state.opened ? "What this archive holds. Nothing is written until you ask for it." : "Choose an archive to look inside it.")
         : hintForFormat();
 
-    $("totalLabel").textContent = verifying ? "Files checked"
-      : extracting ? "Unpacked size" : "Total selected";
+    $("totalLabel").textContent = t(verifying ? "Files checked"
+      : extracting ? "Unpacked size" : "Total selected");
 
     if (verifying) {
-      $("buttonText").textContent = "Choose files to verify";
+      $("buttonText").textContent = t("Choose files to verify");
       $("mainBtn").disabled = state.busy;
       $("secondBtn").hidden = true;
     } else if (extracting) {
       var chosen = state.selected.size;
       var total = state.opened ? state.opened.entries.length : 0;
       $("buttonText").textContent = chosen === 0
-        ? "Select an entry"
-        : chosen === 1 ? "Download file"
-        : "Download " + (chosen === total ? "all " + chosen : chosen + " selected") + " as ZIP";
+        ? t("Choose files to verify")
+        : chosen === 1 ? t("Download as ZIP")
+        : chosen === total ? t("Download all as ZIP")
+        : t("Download as ZIP") + " (" + chosen + "/" + total + ")";
       $("secondBtn").hidden = chosen === 0;
-      $("secondBtn").textContent = chosen > 1 ? "Download individually" : "Download as ZIP";
+      $("secondBtn").textContent = chosen > 1 ? t("Download individually") : t("Download as ZIP");
       $("mainBtn").disabled = chosen === 0 || state.busy;
     } else {
       $("buttonText").textContent = format === "ZIP" || format === "TAR" || format === "TAR.GZ"
-        ? "Compress & download"
+        ? t("Compress & download")
         : "Create ." + format.toLowerCase() + " file";
       $("secondBtn").hidden = true;
       $("mainBtn").disabled = !hasFiles || state.busy;
@@ -650,6 +653,7 @@
     progress(8, "Reading the archive…");
 
     var combined = [];
+    var comment = "";
     var formats = [];
     var skipped = [];
     var sources = state.files.length;
@@ -675,6 +679,7 @@
                 getBytes: entry.getBytes
               });
             });
+            if (result.comment) comment = result.comment;
             if (result.skipped) {
               result.skipped.forEach(function (item) {
                 skipped.push(item.name + " (" + item.label + ")");
@@ -700,6 +705,7 @@
         entries: combined,
         sources: sources,
         format: formats.join(" + ") || "archive",
+        comment: comment,
         skipped: skipped
       };
       state.selected = new Set(combined.map(function (entry) { return entry.path; }));
@@ -863,7 +869,7 @@
       $("ratioText").textContent = original ? Math.round(share) + "% of the original" : "—";
       $("ratioBar").style.width = Math.max(3, Math.min(100, share)) + "%";
 
-      showReport("What was written", result.note, [
+      showReport(t("What was written"), result.note, [
         ["archive", result.name],
         ["files", String(payload.length)],
         ["size", fmt(result.bytes.length) + " of " + fmt(original)],
@@ -925,7 +931,7 @@
           });
         });
         return step.then(function () {
-          showReport("What came out", "Saved one file at a time. Take the manifest if you want to check them later.", [
+          showReport(t("What came out"), "Saved one file at a time. Take the manifest if you want to check them later.", [
             ["format", state.opened.format],
             ["files", String(prepared.length)],
             ["size", fmt(prepared.reduce(function (sum, item) { return sum + item.bytes.length; }, 0))]
@@ -937,7 +943,7 @@
       progress(80, "Building the ZIP…");
       if (prepared.length === 1) {
         download(A.baseName(prepared[0].path), prepared[0].bytes);
-        showReport("What came out", "One file, saved as it was named inside the archive.", [
+        showReport(t("What came out"), "One file, saved as it was named inside the archive.", [
           ["format", state.opened.format],
           ["file", prepared[0].path],
           ["size", fmt(prepared[0].bytes.length)]
@@ -956,12 +962,14 @@
             " not extracted: " + state.opened.skipped.slice(0, 4).join(", ") +
             (state.opened.skipped.length > 4 ? ", …" : "") + ".";
         }
-        showReport("What came out", note, [
+        var pairs = [
           ["format", state.opened.format],
           ["files", String(prepared.length)],
           ["size", fmt(prepared.reduce(function (sum, item) { return sum + item.bytes.length; }, 0))],
           ["zip", fmt(bytes.length)]
-        ], { json: json, name: "smlz-manifest.json" });
+        ];
+        if (state.opened.comment) pairs.push(["comment", state.opened.comment]);
+        showReport(t("What came out"), note, pairs, { json: json, name: "smlz-manifest.json" });
         return prepared.length + " files unpacked, with a SHA-256 manifest inside the ZIP.";
       });
     });
@@ -1164,7 +1172,7 @@
   } catch (e) { /* private mode: the system preference is enough */ }
 
   /* the source, zipped, from the same folder this page was served from */
-  var PROJECT_FILES = ["index.html", "theme.css", "styles.css", "archive.js", "app.js", "vendor/export-kit.js", "README.md"];
+  var PROJECT_FILES = ["index.html", "theme.css", "styles.css", "archive.js", "strings.js", "app.js", "sw.js", "manifest.webmanifest", "vendor/export-kit.js", "README.md"];
 
   $("downloadProject").addEventListener("click", function () {
     var button = $("downloadProject");
@@ -1202,6 +1210,20 @@
   /* Test hook: the folder walk needs a real drag to reach, which no headless
      browser can perform. browser-test.js drives it with a mock entry tree. */
   window.smlzInternals = { collectDropped: collectDropped, packName: packName };
+
+  var LANG_KEY = "smlz-lang";
+  var langSelect = $("langSelect");
+  if (langSelect) {
+    langSelect.addEventListener("change", function () {
+      I18N.setLang(langSelect.value);
+    });
+  }
+  I18N.setLang(I18N.guess());
+  if (langSelect) langSelect.value = I18N.lang();
+  document.addEventListener("smlz:lang", function (event) {
+    if (langSelect) langSelect.value = event.detail.lang;
+    draw();
+  });
 
   draw();
 })();

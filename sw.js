@@ -12,6 +12,7 @@ const SHELL = [
   "theme.css",
   "styles.css",
   "archive.js",
+  "strings.js",
   "app.js",
   "vendor/export-kit.js",
   "favicon.svg",

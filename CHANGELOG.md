@@ -11,6 +11,31 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.6.0 — 2026-11-29
+
+Two languages, two formats improved, and two more checks that keep the repository
+honest.
+
+### Added
+
+- **Hindi and Gujarati.** The app's own chrome — tabs, dropzone, options, buttons,
+  report labels, the three cards — in 40 strings per language, chosen from a picker
+  in the header that remembers the choice and follows the browser's language on a
+  first visit. Engine messages and the format reference table stay in English, and
+  the ledger says so rather than implying otherwise.
+- **GNU long TAR names.** A path that fits neither the 100-byte name field nor the
+  155-byte prefix is now written as a `L` member, which python's `tarfile` reads
+  back as a 250-character path.
+- **ZIP comments** are read and shown with the result.
+- `tools/check_licence.py` and a `Licence` workflow: the terms are stated once and
+  agree across LICENSE, NOTICE, README and the vendored kit.
+- CodeQL, on every push and weekly.
+
+### Fixed
+
+- The partial-selection button built its label by string surgery and produced
+  "Download 2 all as ZIP". It now reads "Download as ZIP (2/3)".
+
 ## 1.5.0 — 2026-11-29
 
 Installable, editable, and checked.

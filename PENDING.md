@@ -4,10 +4,11 @@
 |---|---|
 | Repository | https://github.com/drsamonline/smlz |
 | This page, rendered | https://drsamonline.github.io/smlz/pending.html (needs Pages enabled — see B01) |
-| Version | 1.5.0 |
+| Version | 1.6.0 |
 | Owner | Dr Sohil Momin — sohilmomin2000@gmail.com |
 | Updated | 2026-11-29 |
 | Rule | A row is only in **Shipped** with a command or a commit behind it. Everything else is a claim, and claims live in the other sections. |
+| Translated | the app's own chrome, 40 strings, in Hindi and Gujarati. Not translated: engine messages that name a method or an offset, and the format reference table — a spec table is read with the format names in it. |
 
 ## 1. Shipped
 
@@ -73,6 +74,11 @@
 | S58 | Rename and reorder before packing, kept per File so order cannot desynchronise it | `browser-test.js` "a file can be renamed and moved before packing" |
 | S59 | `tools/check_links.py` and a weekly `Links` workflow; the 404 page moved to the publishing root, where Pages will serve it | the first CI run found two real 404s (`smlz`, `a2z` — both sites undeployed); `tools/known-missing.txt` records them as warnings with the reason |
 | S60 | Every job carries a token: a superseded run cannot touch the screen, and the delayed redraw after a job is gone | three consecutive browser runs, 19/19 each, after three different flaky failures |
+| S61 | Hindi and Gujarati: `strings.js`, 40 strings, a picker that remembers, and `lang` on the document | `browser-test.js` "the page speaks Hindi and Gujarati" |
+| S62 | A ZIP's own comment is read and shown with the result | `test-node.js` "a ZIP comment is read and kept with its own archive" |
+| S63 | TAR names too long for ustar are written as GNU `L` members | `test-node.js`; python's `tarfile` reads the 250-character path |
+| S64 | `tools/check_licence.py` and a `Licence` workflow: the terms are stated once and agree everywhere | `python3 tools/check_licence.py` → consistent |
+| S65 | CodeQL on every push and weekly | `.github/workflows/codeql.yml` |
 
 ## 2. Blocked on the owner
 
@@ -98,7 +104,6 @@
 |---|---|---|---|---|---|
 | E01 | ZIP64 writing (current writer is 32-bit) | archives over 4 GiB or 65,535 entries cannot be produced | M | High | D05 |
 | E04 | Preserve Unix mode and external attributes | round-tripping a tar/zip tree loses permissions | S | Med | none |
-| E05 | TAR: write GNU long-name (`L`) entries instead of the 155/100 split | long paths currently throw | S | Med | none |
 | E08 | GZIP header detail (comment, OS, XFL) in the report | cheap provenance | S | Low | none |
 | E09 | Raw vs zlib-wrapped DEFLATE as an explicit choice | the app writes zlib-wrapped and reads both | S | Low | none |
 | E11 | Detect `.hzpkg` (heavenzip) by magic and name it | one more fleet format recognised instead of "unknown" | S | Med | none |
@@ -117,18 +122,14 @@
 | E30 | Remember the last format and method | theme is remembered, the choice is not | S | Low | none |
 | E31 | Paste files from the clipboard | screenshots into a ZIP | S | Low | none |
 | E32 | Per-file progress and a time estimate | one bar, no notion of which file | M | Med | none |
-| E33 | Hindi and Gujarati UI strings | house style elsewhere; the audience is Indian | L | Med | none |
 | E34 | Error copy with a per-format next step | errors are honest but not always actionable | S | Med | none |
 | E35 | Entry preview for text and images before download | inspecting without extracting | M | Low | none |
-| E36 | Show the archive's own comment field | ZIP comments are parsed nowhere | S | Low | none |
 
 ## 6. Enhancements — tests and CI
 
 | ID | Enhancement | Why it matters | Effort | Value | Gate |
 |---|---|---|---|---|---|
 | E43 | Coverage report for `archive.js` with a floor | the engine is the risk surface | S | Med | none |
-| E44 | `licence-check.yml`, as the audit repo has | family hygiene | S | Low | none |
-| E45 | CodeQL for JavaScript | the only scanned language here | S | Med | none |
 | E46 | Post-deploy smoke test against the live URL | proves Pages serves what CI tested | S | Med | B01 |
 | E47 | Link-check over the fleet nav weekly | seven hand-maintained navs will rot | S | Med | none |
 
@@ -182,3 +183,6 @@
 | 2026-11-29 | `node browser-test.js` after this pass | 19 passed, 0 failed |
 | 2026-11-29 | `python3 tools/check_links.py --offline` | 13 internal links, all present |
 | 2026-11-29 | `node browser-test.js` three times | 19/19 each — the flakiness was a stale job, and it is fixed |
+| 2026-11-29 | `node test-node.js` after this pass | 35 passed, 0 failed |
+| 2026-11-29 | `node browser-test.js` after this pass | 20 passed, 0 failed |
+| 2026-11-29 | `python3 tools/check_licence.py` | consistent |

@@ -226,7 +226,7 @@ function reset(dir) {
       els[0].dispatchEvent(new Event("change", { bubbles: true }));
     });
     const label = await page.$eval("#buttonText", el => el.textContent);
-    if (!/2 selected/.test(label)) throw new Error("button reads: " + label);
+    if (!/\(2\/3\)/.test(label)) throw new Error("button reads: " + label);
 
     await page.click("#mainBtn");
     const file = await waitForFile(DL, /^smlz-unpacked\.zip$/);
@@ -453,6 +453,24 @@ function reset(dir) {
     if (names.join(",") !== "table.csv,renamed.txt") throw new Error("entries: " + names.join(","));
     const body = Buffer.from(await opened.entries[1].getBytes()).toString();
     if (!body.includes("smlz end to end")) throw new Error("renamed entry kept the wrong bytes");
+  });
+
+  await check("the page speaks Hindi and Gujarati, and goes back to English", async () => {
+    const label = () => page.$eval("#compressMode span", el => el.textContent);
+
+    await page.select("#langSelect", "hi");
+    await page.waitForFunction(() => document.querySelector("#compressMode span").textContent === "कंप्रेस", { timeout: 5000 });
+    const drop = await page.$eval("#dropTitle", el => el.textContent);
+    if (!/ड्रॉप/.test(drop)) throw new Error("Hindi drop title: " + drop);
+
+    await page.select("#langSelect", "gu");
+    await page.waitForFunction(() => document.querySelector("#compressMode span").textContent === "કમ્પ્રેસ", { timeout: 5000 });
+    const title = await page.$eval("#dropTitle", el => el.textContent);
+    if (!/ડ્રોપ/.test(title)) throw new Error("Gujarati drop title: " + title);
+
+    await page.select("#langSelect", "en");
+    await page.waitForFunction(() => document.querySelector("#compressMode span").textContent === "Compress", { timeout: 5000 });
+    if (await label() !== "Compress") throw new Error("did not return to English");
   });
 
   await check("a file that is not an archive is refused in words", async () => {

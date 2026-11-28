@@ -1,0 +1,26 @@
+name: Licence
+
+# One licence, stated in one place, and every file that carries terms agrees with
+# it. A repository that vendors someone else's code needs this check more than one
+# that does not.
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  licence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # was @v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065   # was @v5
+        with:
+          python-version: "3.12"
+      - name: Every file states the same terms
+        run: python3 tools/check_licence.py

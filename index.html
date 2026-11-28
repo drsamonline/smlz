@@ -23,6 +23,7 @@
   <link rel="stylesheet" href="styles.css">
   <script src="vendor/export-kit.js" defer></script>
   <script src="archive.js" defer></script>
+  <script src="strings.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 
@@ -39,6 +40,14 @@
         <span class="name">smlz<span>.</span></span>
       </a>
       <nav aria-label="Project links">
+        <label class="langpick" title="Language">
+          <span class="sr-only">Language</span>
+          <select id="langSelect" aria-label="Language">
+            <option value="en">English</option>
+            <option value="hi">हिन्दी</option>
+            <option value="gu">ગુજરાતી</option>
+          </select>
+        </label>
         <button id="themeToggle" class="icon-btn" type="button" aria-label="Switch between light and dark" title="Light or dark">
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d="M12 3v2m0 14v2M5 12H3m18 0h-2M6.3 6.3 4.9 4.9m14.2 14.2-1.4-1.4M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
@@ -74,20 +83,20 @@
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d="M12 4v11m0 0 4-4m-4 4-4-4M5 17v2h14v-2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
-          Compress
+          <span data-i18n="Compress">Compress</span>
         </button>
         <button id="extractMode" class="tab" type="button" aria-pressed="false">
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d="M12 20V9m0 0 4 4m-4-4-4 4M5 7V5h14v2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
-          Unpack
+          <span data-i18n="Unpack">Unpack</span>
         </button>
         <button id="verifyMode" class="tab" type="button" aria-pressed="false">
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d="M12 3 5 6v5c0 4.5 3 8.1 7 10 4-1.9 7-5.5 7-10V6l-7-3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
             <path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
-          Verify
+          <span data-i18n="Verify">Verify</span>
         </button>
       </div>
 
@@ -103,7 +112,7 @@
         <p class="sub" id="dropSubtitle">or <b>browse to choose</b></p>
 
         <div class="options" id="compressOptions">
-          <label class="field">Format
+          <label class="field"><span data-i18n="Format">Format</span>
             <select id="archiveFormat">
               <option value="ZIP">ZIP archive</option>
               <option value="TAR">TAR archive</option>
@@ -112,10 +121,10 @@
               <option value="DEFLATE">DEFLATE stream (.deflate)</option>
             </select>
           </label>
-          <label class="field" id="zipSettings">ZIP method
+          <label class="field" id="zipSettings"><span data-i18n="ZIP method">ZIP method</span>
             <select id="zipMethod">
-              <option value="DEFLATE">Deflate (compressed)</option>
-              <option value="STORE">Store (no compression)</option>
+              <option value="DEFLATE" data-i18n="Deflate (compressed)">Deflate (compressed)</option>
+              <option value="STORE" data-i18n="Store (no compression)">Store (no compression)</option>
             </select>
           </label>
         </div>
@@ -129,27 +138,27 @@
       <div id="workspace" class="workspace" hidden aria-live="polite">
         <header>
           <div>
-            <h2>Your files <span id="fileCount"></span></h2>
+            <h2><span data-i18n="Your files">Your files</span> <span id="fileCount"></span></h2>
             <p class="hint" id="workspaceHint">Files will be bundled into one ZIP archive.</p>
           </div>
           <div class="headbtns">
-            <button id="addMore" class="link-btn" type="button">+ Add files</button>
-            <button id="addFolder" class="link-btn" type="button">+ Add folder</button>
+            <button id="addMore" class="link-btn" type="button" data-i18n="+ Add files">+ Add files</button>
+            <button id="addFolder" class="link-btn" type="button" data-i18n="+ Add folder">+ Add folder</button>
           </div>
         </header>
 
         <div id="filters" class="filters" hidden>
-          <label class="field grow">Filter
-            <input id="filterText" type="search" placeholder="name or folder" autocomplete="off" spellcheck="false">
+          <label class="field grow"><span data-i18n="Filter">Filter</span>
+            <input id="filterText" type="search" placeholder="name or folder" data-i18n-placeholder="name or folder" autocomplete="off" spellcheck="false">
           </label>
-          <label class="field">Sort
+          <label class="field"><span data-i18n="Sort">Sort</span>
             <select id="sortOrder">
-              <option value="name">Name</option>
-              <option value="size">Largest first</option>
-              <option value="size-asc">Smallest first</option>
+              <option value="name" data-i18n="Name">Name</option>
+              <option value="size" data-i18n="Largest first">Largest first</option>
+              <option value="size-asc" data-i18n="Smallest first">Smallest first</option>
             </select>
           </label>
-          <label class="field" id="passwordWrap" hidden>Password
+          <label class="field" id="passwordWrap" hidden><span data-i18n="Password">Password</span>
             <input id="password" type="password" autocomplete="off" spellcheck="false" aria-label="Password for the encrypted entries">
           </label>
           <span id="filterCount" class="count" aria-live="polite"></span>
@@ -177,15 +186,15 @@
 
         <div id="stats" class="stats" hidden>
           <div>
-            <div class="k">Output</div>
+            <div class="k" data-i18n="Output">Output</div>
             <div class="v" id="resultSize"></div>
           </div>
           <div>
-            <div class="k">Saved</div>
+            <div class="k" data-i18n="Saved">Saved</div>
             <div class="v good" id="savedAmount"></div>
           </div>
           <div class="meter">
-            <div class="line"><span>Share of the original</span><span id="ratioText"></span></div>
+            <div class="line"><span data-i18n="Share of the original">Share of the original</span><span id="ratioText"></span></div>
             <div class="track"><div class="fill" id="ratioBar"></div></div>
           </div>
         </div>
@@ -217,8 +226,8 @@
           </svg>
         </span>
         <div>
-          <h3>Private by construction</h3>
-          <p>Files are read in this tab and never sent anywhere. The page has no analytics and no CDN to call.</p>
+          <h3 data-i18n="Private by construction">Private by construction</h3>
+          <p data-i18n="Files are read in this tab and never sent anywhere. The page has no analytics and no CDN to call.">Files are read in this tab and never sent anywhere. The page has no analytics and no CDN to call.</p>
         </div>
       </article>
       <article class="card">
@@ -228,8 +237,8 @@
           </svg>
         </span>
         <div>
-          <h3>Checked, not assumed</h3>
-          <p>Every entry's CRC-32 is verified as it comes out, and you can take a SHA-256 manifest with the files.</p>
+          <h3 data-i18n="Checked, not assumed">Checked, not assumed</h3>
+          <p data-i18n="Every entry's CRC-32 is verified as it comes out, and you can take a SHA-256 manifest with the files.">Every entry's CRC-32 is verified as it comes out, and you can take a SHA-256 manifest with the files.</p>
         </div>
       </article>
       <article class="card">
@@ -240,8 +249,8 @@
           </svg>
         </span>
         <div>
-          <h3>Folder shapes kept</h3>
-          <p>Unpacking keeps the folder structure, and a path that tries to climb out of it is refused.</p>
+          <h3 data-i18n="Folder shapes kept">Folder shapes kept</h3>
+          <p data-i18n="Unpacking keeps the folder structure, and a path that tries to climb out of it is refused.">Unpacking keeps the folder structure, and a path that tries to climb out of it is refused.</p>
         </div>
       </article>
     </section>

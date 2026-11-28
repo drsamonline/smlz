@@ -461,6 +461,38 @@ function textOf(bytes) {
     assert.deepStrictEqual(empty, { sampled: 0, projected: 1234, ratio: 1 });
   });
 
+  await test("a TAR name too long for ustar is written as a GNU long-name member", () => {
+    const long = "a".repeat(120) + "/" + "b".repeat(120) + "/deep.txt";
+    const tar = Archive.tarWrite([
+      { name: long, data: bytesOf("deep\n") },
+      { name: "plain.txt", data: bytesOf("p\n") }
+    ]);
+    /* The member that carries the name is type 'L'. */
+    assert.strictEqual(String.fromCharCode(tar[156]), "L");
+    const entries = Archive.tarRead(tar);
+    assert.deepStrictEqual(entries.map(e => e.name), [long, "plain.txt"]);
+    assert.strictEqual(textOf(entries[0].data), "deep\n");
+  });
+
+  await test("a ZIP comment is read and kept with its own archive", async () => {
+    const zip = Uint8Array.from(await Export.zipCompressed([{ name: "a.txt", data: bytesOf("a\n") }]));
+    /* Append a comment the way a writer would: set the length, then the bytes. */
+    const comment = bytesOf("packed by the test suite");
+    let eocd = zip.length - 22;
+    while (eocd >= 0 && !(zip[eocd] === 0x50 && zip[eocd + 1] === 0x4b && zip[eocd + 2] === 0x05 && zip[eocd + 3] === 0x06)) eocd--;
+    const withComment = new Uint8Array(zip.length + comment.length);
+    withComment.set(zip);
+    withComment[eocd + 20] = comment.length & 0xff;
+    withComment[eocd + 21] = (comment.length >> 8) & 0xff;
+    withComment.set(comment, zip.length);
+
+    const list = Archive.zipList(withComment);
+    assert.strictEqual(list.comment, "packed by the test suite");
+    const opened = await Archive.open(withComment);
+    assert.strictEqual(opened.comment, "packed by the test suite");
+    assert.strictEqual(textOf(await opened.entries[0].getBytes()), "a\n");
+  });
+
   await test("human sizes read the way people say them", () => {
     assert.strictEqual(Archive.human(512), "512 B");
     assert.strictEqual(Archive.human(1536), "1.5 KB");
