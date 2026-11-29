@@ -105,6 +105,8 @@
 | S89 | The format, ZIP method and DEFLATE wrapper are remembered across visits | same check: the format survives a reload |
 | S90 | Progress says which file and how long it has been going, not just a percentage | `app.js` `progress()`; visible in every run |
 | S91 | `docs/STATUS.md` — one screen answering "where is this", checked against `VERSION` in CI | `python3 tools/check_status.py` → agrees |
+| S92 | A tagged release, `v1.13.0`, with notes taken from the changelog | https://github.com/drsamonline/smlz/releases/tag/v1.13.0 |
+| S93 | The catalogue says smlz has a release, and carries its description | catalogue commit `4ea895c` |
 
 ## 2. Blocked on the owner
 
@@ -114,7 +116,7 @@
 | B03 | Homepage unset | same 403 | Settings → Website: `https://drsamonline.github.io/smlz/` |
 | B04 | Topics unset (siblings carry `chce`, `compression`, …) | same 403 | Settings → Topics: `chce`, `compression`, `zip`, `tar`, `gzip`, `offline-first`, `browser` |
 | B05 | Hub has not picked smlz up yet | last refresh 2026-11-28 12:14 UTC, before the catalogue commit; `workflow_dispatch` → 403 | Actions → *Refresh project hub* → Run workflow (or wait for 03:37 UTC) |
-| B06 | Catalogue description was overwritten to "No description yet." | the profile workflow reconciles descriptions from the GitHub API, which is empty | fixed by B02, then B05 |
+| B06 | Catalogue description | **fixed in the catalogue itself** (commit `4ea895c`); it will revert to "No description yet." at the next hub refresh unless B02 is done | Settings → Description (B02) |
 
 ## 3. Left, queued (work I can do without you)
 

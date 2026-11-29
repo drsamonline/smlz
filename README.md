@@ -25,6 +25,9 @@ Live: **https://drsamonline.github.io/smlz/** — GitHub Pages, branch `main`, f
 Deployment is GitHub Pages and nothing else: no Netlify, no Vercel, no deploy
 workflow, no build step. What is committed is what is served.
 
+Releases: [v1.13.0](https://github.com/drsamonline/smlz/releases) — tagged, with the
+notes from the changelog.
+
 What shipped, what is blocked and every enhancement proposed: **[the ledger](PENDING.md)** · [as a page](pending.html).
 
 ![the app](docs/shot.png)

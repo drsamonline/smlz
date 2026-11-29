@@ -8,6 +8,7 @@
 | Live | https://drsamonline.github.io/smlz/ |
 | Ledger | [PENDING.md](../PENDING.md) · [as a page](../pending.html) |
 | Changes | [CHANGELOG.md](../CHANGELOG.md) |
+| Releases | [v1.13.0](https://github.com/drsamonline/smlz/releases/tag/v1.13.0) — tagged, with notes |
 | Boundary | [PROJECT_OVERVIEW.md](../PROJECT_OVERVIEW.md) |
 | Licence | PolyForm Noncommercial 1.0.0 |
 | Host | GitHub Pages, branch `main`, folder `/` — nothing else |
