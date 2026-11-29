@@ -11,6 +11,18 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.24.1 — 2026-11-29
+
+The new checker found the ledger lying, on its first run in CI.
+
+### Fixed
+
+- Two rows pointed at commits that only a local clone could resolve. A rebase in
+  the first week rewrote them out of `main`, so `a7314b4` and `5b4ef29` were
+  reachable here and nowhere else — a claim no reader could check. S01 names the
+  root commit now; S18 names the workflow and job instead of a run on a lost hash.
+- Verified by cloning the repository fresh and running the checker there.
+
 ## 1.24.0 — 2026-11-29
 
 The ledger, audited.

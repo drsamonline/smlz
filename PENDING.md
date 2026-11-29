@@ -4,7 +4,7 @@
 |---|---|
 | Repository | https://github.com/drsamonline/smlz |
 | This page, rendered | https://drsamonline.github.io/smlz/pending.html |
-| Version | 1.24.0 |
+| Version | 1.24.1 |
 | Owner | Dr Sohil Momin — sohilmomin2000@gmail.com |
 | Updated | 2026-11-29 |
 | Rule | A row is only in **Shipped** with a command or a commit behind it. Everything else is a claim, and claims live in the other sections. |
@@ -15,7 +15,7 @@
 
 | ID | What shipped | Evidence |
 |---|---|---|
-| S01 | Repo created, app pushed to `main` | commit `a7314b4` |
+| S01 | Repo created, app pushed to `main` | commit `31a8a6c`, the root of `main`'s history |
 | S02 | `styles.css` shipped — the old build linked it and 404'd on every load | `index.html` links 3 local files, all present |
 | S03 | Absolute `/theme.css`, `/styles.css`, `/app.js` replaced with relative paths | `browser-test.js` "page loads with no scripts missing" |
 | S04 | CDN dependencies removed — no Tailwind, no JSZip, no Google Fonts | same test asserts zero off-origin `src`/`href` |
@@ -32,7 +32,7 @@
 | S15 | Hand-written `styles.css`, light + dark tokens in `theme.css`, system fonts | 2 screenshots, desktop + 390px |
 | S16 | Mobile: table becomes stacked cards below 700px, no horizontal overflow | probe: `bodyScrollW 390`, `tableMinW 0` |
 | S17 | 8 end-to-end browser checks in headless Chrome | `node browser-test.js` 8/8 |
-| S18 | CI runs the engine tests on every push | run `success` on `5b4ef29` |
+| S18 | CI runs the engine tests on every push | `.github/workflows/test.yml`, job `engine` |
 | S19 | Family docs: `README.md`, `LICENSE`, `PRIVACY.md`, `SECURITY.md`, `NOTICE`, `PROJECT_OVERVIEW.md`, `VERSION`, `PAGES.json`, `.nojekyll` | repo tree |
 | S20 | Fleet nav on the page, `smlz` marked current; 7 members at `3688b37`, 8 after a2z joined in `34496fb` | read-back of all 7 repos |
 | S21 | Badge set in `docs/assets/` (build, tests, licence, offline, deps) | repo tree; live badge withheld until B01 |
@@ -141,6 +141,7 @@
 | S124 | A `Performance` workflow: weekly, and on any change to the page or the engine | `.github/workflows/perf.yml` |
 | S125 | A deploy is proven end to end: ship a new page, a new script and a new cache name into a copy of the site, and a returning reader gets all three while the old cache is deleted | `browser-test.js` "a second version reaches a returning reader" — and it fails when the cache cleanup is removed in a copy |
 | S126 | `tools/check_ledger.py` — every Evidence cell resolved: commits must exist, files must exist, commands must name real scripts, quoted test names must appear in the test files | `python3 tools/check_ledger.py` → "every claim in the ledger resolves"; and it failed on two claims planted in a copy, one a commit and one a file, before they were reverted |
+| S127 | Two ledger rows pointed at commits that only the local clone could resolve — a rebase had rewritten them out of `main` — and CI found it on the checker's first run | S01 now names the root commit `31a8a6c`; S18 names the workflow and job instead of a run on a lost hash |
 
 ## 2. Blocked on the owner
 
@@ -198,7 +199,7 @@
 | 2026-11-28 | `node test-node.js` | 20 passed, 0 failed |
 | 2026-11-28 | `node browser-test.js` | 8 passed, 0 failed |
 | 2026-11-28 | `node --check app.js archive.js` | clean |
-| 2026-11-28 | CI *Test* on `5b4ef29` | success |
+| 2026-11-28 | CI *Test* on the first pushed commit | success |
 | 2026-11-28 | fleet nav read-back, 7 repos | 7 members each, `aria-current` correct; a2z added 2026-11-28 in `34496fb` |
 | 2026-11-28 | `GET /repos/drsamonline/smlz/pages` | 404 — not enabled (B01) |
 | 2026-11-29 | `gh api repos/drsamonline/smlz` | description null, homepage null, topics empty (B02–B04) |
