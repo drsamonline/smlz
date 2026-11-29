@@ -11,6 +11,29 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.17.0 — 2026-11-29
+
+The corners that were left: a cache that could pin an old version, a list that
+could lock the tab, and a page that printed as an interface.
+
+### Fixed
+
+- **The service worker could pin the app at an old version.** The cache name was
+  `smlz-v1` and never changed, and the worker served cache-first — so a deploy
+  would not reach a reader who had visited before. The name carries the version
+  now, pages are fetched network-first with the cache as fallback, and
+  `tools/check_release.py` fails when the cache name drifts from `VERSION`.
+- **A ZIP with a hundred thousand entries would build a hundred thousand rows**
+  and lock the tab. The list draws at most 500 and says how many there are; every
+  entry is still unpacked, and the filter and sort bring the rest into reach.
+
+### Added
+
+- **A print stylesheet.** Printing the page used to print the header, the hero,
+  the dropzone and the buttons. Now it prints the list: the chrome is hidden, rows
+  are not split across sheets, and the margins are set for paper.
+- A test with a real 5,000-entry archive, and a test that emulates print media.
+
 ## 1.16.1 — 2026-11-29
 
 The 404 page had no icon either, and the check could not see why.

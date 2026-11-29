@@ -5,7 +5,10 @@
  *
  * Only same-origin GETs are touched. Nothing is intercepted, logged or forwarded.
  */
-const CACHE = "smlz-v1";
+/* The cache name carries the version, and tools/check_release.py fails when
+   it drifts from VERSION. A cache name that never changes pins the app at
+   whatever it cached first, because this worker serves cache-first. */
+const CACHE = "smlz-1.17.0";
 const SHELL = [
   "./",
   "index.html",
@@ -39,16 +42,27 @@ self.addEventListener("fetch", event => {
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
 
+  const isPage = request.mode === "navigate" || url.pathname.endsWith("/") || url.pathname.endsWith("index.html");
+
   event.respondWith(
-    caches.match(request).then(hit => {
-      if (hit) return hit;
-      return fetch(request).then(response => {
-        if (response && response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE).then(cache => cache.put(request, copy));
-        }
-        return response;
-      }).catch(() => caches.match("index.html"));
-    })
+    /* A page is fetched first, so a deploy is seen on the next visit; a stylesheet
+       or script is served from the cache first, so a slow network never costs the
+       reader a broken layout. Both fall back to the cache, which is the point. */
+    (isPage
+      ? fetch(request).then(response => {
+          if (response && response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE).then(cache => cache.put(request, copy));
+          }
+          return response;
+        }).catch(() => caches.match(request).then(hit => hit || caches.match("index.html")))
+      : caches.match(request).then(hit => hit || fetch(request).then(response => {
+          if (response && response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE).then(cache => cache.put(request, copy));
+          }
+          return response;
+        }))
+    ).catch(() => caches.match("index.html"))
   );
 });

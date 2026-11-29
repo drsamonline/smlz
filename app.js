@@ -255,6 +255,11 @@
     return LIB.visible(state.opened.entries, state.filter, state.sort);
   }
 
+  /* A ZIP can hold a hundred thousand entries. Building a row for each one locks
+     the tab for seconds and helps nobody: the list is filtered and sorted, so what
+     a reader needs is the top of it and a way to narrow. */
+  var ROW_LIMIT = 500;
+
   function drawRows() {
     var list = $("fileList");
     list.replaceChildren();
@@ -314,11 +319,20 @@
         return;
       }
 
-      shown.forEach(function (entry) {
+      shown.slice(0, ROW_LIMIT).forEach(function (entry) {
         var isChosen = state.selected.has(entry.path);
         var node = entryRow(entry, isChosen);
         list.append(node);
       });
+
+      if (shown.length > ROW_LIMIT) {
+        var more = document.createElement("p");
+        more.className = "rowsmore";
+        more.textContent = "Showing " + ROW_LIMIT + " of " + shown.length.toLocaleString() +
+          " — filter or sort to bring the rest into reach. All " + shown.length.toLocaleString() +
+          " are still unpacked.";
+        list.append(more);
+      }
       return;
     }
 

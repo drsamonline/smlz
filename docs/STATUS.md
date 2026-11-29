@@ -1,15 +1,15 @@
 # STATUS — smlz, in one screen
 
-<!-- version: 1.16.1 -->
+<!-- version: 1.17.0 -->
 
 | Field | Value |
 |---|---|
 | Verify everything | `tools/audit.sh` — eleven gates, one verdict |
-| Version | 1.16.1 |
+| Version | 1.17.0 |
 | Live | https://drsamonline.github.io/smlz/ |
 | Ledger | [PENDING.md](../PENDING.md) · [as a page](../pending.html) |
 | Changes | [CHANGELOG.md](../CHANGELOG.md) |
-| Releases | [v1.15.0](https://github.com/drsamonline/smlz/releases) — tagged, with notes; `tools/check_release.py` keeps VERSION and the tag in step |
+| Releases | [v1.17.0](https://github.com/drsamonline/smlz/releases) — tagged, with notes; `tools/check_release.py` keeps VERSION, the tag and the service worker's cache name in step |
 | Boundary | [PROJECT_OVERVIEW.md](../PROJECT_OVERVIEW.md) |
 | Licence | PolyForm Noncommercial 1.0.0 |
 | Host | GitHub Pages, branch `main`, folder `/` — nothing else |
@@ -33,7 +33,7 @@ no install, no server, no upload and no network after the page loads.
 | Suite | Checks | Command |
 |---|---|---|
 | Engine | 48 | `node test-node.js` |
-| Browser (headless Chrome) | 32 | `node browser-test.js` |
+| Browser (headless Chrome) | 34 | `node browser-test.js` |
 | Accessibility | 8 rules × 5 states (light, dark, workspace, the two other pages, forced colours) | inside `browser-test.js` — no axe, no dependency |
 | Interop (python both ways) | 6 | `node test-interop.js` |
 | Coverage floor | 88% lines / 90% funcs / 80% branches | `npx c8 --check-coverage …` |

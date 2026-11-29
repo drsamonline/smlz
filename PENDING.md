@@ -4,7 +4,7 @@
 |---|---|
 | Repository | https://github.com/drsamonline/smlz |
 | This page, rendered | https://drsamonline.github.io/smlz/pending.html |
-| Version | 1.16.1 |
+| Version | 1.17.0 |
 | Owner | Dr Sohil Momin — sohilmomin2000@gmail.com |
 | Updated | 2026-11-29 |
 | Rule | A row is only in **Shipped** with a command or a commit behind it. Everything else is a claim, and claims live in the other sections. |
@@ -124,6 +124,9 @@
 | S108 | The ziptastic hint only fires on a real CHCE refusal — it was firing on any sentence that mentioned CHCE, including the one for a plain text file | `test-node.js` "the ziptastic hint is only for a ziptastic file" |
 | S109 | A traversal check with an archive python wrote: `../../escape.txt` and `ok/../inside.txt` are listed as `escape.txt` and `ok/inside.txt` | `browser-test.js` "a real archive with traversal names" |
 | S110 | `404.html` has an icon, and the console check reads the failing URL from `message.location()` — it had been looking for it in the text, which is why CI caught the same class of fault twice | browser job failed on `2f5d6b6`; fixed in `1.16.1` |
+| S111 | The service worker's cache name carries the version, so a deploy is not served from an old cache; pages are fetched network-first and assets cache-first | `tools/check_release.py` fails when the cache name drifts from `VERSION` |
+| S112 | The entry list draws at most 500 rows and says how many there are — a 100,000-entry ZIP used to build 100,000 nodes | `browser-test.js` large-archive check, with a real 5,000-entry archive |
+| S113 | A print stylesheet: the chrome goes, the list stays, rows are not split across sheets | `browser-test.js` print check, media emulated |
 
 ## 2. Blocked on the owner
 
@@ -230,3 +233,4 @@
 | 2026-11-29 | `node browser-test.js` with the accessibility audit | 29 passed; the audit found 4 contrast failures at 4.34:1, fixed to 4.68:1 |
 | 2026-11-29 | `node browser-test.js` with five a11y states and forced colours | 31 passed |
 | 2026-11-29 | exploratory pass: 13 awkward scenarios driven by hand | two real defects found and fixed (S107, S108); eight behaviours confirmed correct |
+| 2026-11-29 | `node browser-test.js` with the large-archive and print checks | 34 passed |

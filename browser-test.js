@@ -933,6 +933,60 @@ with zipfile.ZipFile("${dir}/traversal.zip", "w") as z:
     if (rows.join(",") !== "escape.txt,ok/inside.txt") throw new Error("rows: " + rows.join(","));
   });
 
+  await check("an archive with thousands of entries does not lock the tab", async () => {
+    /* 5,000 entries: enough that building a row for each would be felt. Python
+       writes the archive — 5,000 deflate streams through export-kit runs Node out
+       of memory, which is a fact about the fixture, not about the app. */
+    execFileSync("python3", ["-c", `
+import zipfile
+with zipfile.ZipFile("${path.join(FILES, "many.zip")}", "w", zipfile.ZIP_STORED) as z:
+    for i in range(5000):
+        z.writestr("many/file-%04d.txt" % i, "x")
+`]);
+
+    await page.click("#extractMode");
+    const input = await page.$("#fileInput");
+    const started = Date.now();
+    await input.uploadFile(path.join(FILES, "many.zip"));
+    await page.waitForFunction(() => document.querySelectorAll("#fileList .row").length > 0, { timeout: 30000 });
+    const elapsed = Date.now() - started;
+
+    const state = await page.evaluate(() => ({
+      rows: document.querySelectorAll("#fileList .row").length,
+      note: (document.querySelector("#fileList .rowsmore") || {}).textContent || "",
+      count: document.getElementById("fileCount").textContent
+    }));
+
+    if (state.rows > 500) throw new Error("drew " + state.rows + " rows");
+    if (!/Showing 500 of 5,?000/.test(state.note)) throw new Error("note reads: " + state.note);
+    if (state.count !== "(5000)") throw new Error("count reads: " + state.count);
+    if (elapsed > 20000) throw new Error("opening 5,000 entries took " + elapsed + " ms");
+  });
+
+  await check("a printed page is the list, not the interface", async () => {
+    await page.emulateMediaType("print");
+    const state = await page.evaluate(() => {
+      const visible = selector => {
+        const el = document.querySelector(selector);
+        if (!el) return false;
+        return getComputedStyle(el).display !== "none";
+      };
+      return {
+        bar: visible(".bar"),
+        drop: visible(".drop"),
+        actions: visible(".actions"),
+        rows: visible("#fileList"),
+        rowsDrawn: document.querySelectorAll("#fileList .row").length
+      };
+    });
+    await page.emulateMediaType(null);
+
+    if (state.bar) throw new Error("the header still prints");
+    if (state.drop) throw new Error("the dropzone still prints");
+    if (state.actions) throw new Error("the buttons still print");
+    if (!state.rows || state.rowsDrawn === 0) throw new Error("the list does not print");
+  });
+
   await check("a file that is not an archive is refused in words", async () => {
     await page.click("#compressMode");
     await page.click("#extractMode");
