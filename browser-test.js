@@ -958,6 +958,16 @@ with zipfile.ZipFile("${path.join(FILES, "many.zip")}", "w", zipfile.ZIP_STORED)
     }));
 
     if (state.rows > 500) throw new Error("drew " + state.rows + " rows");
+
+    /* A bound on DOM nodes as well as rows: the row cap could be removed without
+       the row count changing if someone drew the rest another way. */
+    const listNodes = await page.evaluate(() => document.querySelectorAll("#fileList *").length);
+    if (listNodes > 6000) throw new Error("the list built " + listNodes + " nodes for 5,000 entries");
+
+    /* A bound on DOM nodes as well as rows: the row cap could be removed without
+       the row count changing if someone drew the rest another way. */
+    const nodes = await page.evaluate(() => document.querySelectorAll("#fileList *").length);
+    if (nodes > 6000) throw new Error("the list built " + nodes + " nodes for 5,000 entries");
     if (!/Showing 500 of 5,?000/.test(state.note)) throw new Error("note reads: " + state.note);
     if (state.count !== "(5000)") throw new Error("count reads: " + state.count);
     if (elapsed > 20000) throw new Error("opening 5,000 entries took " + elapsed + " ms");

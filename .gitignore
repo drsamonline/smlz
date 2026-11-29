@@ -3,3 +3,4 @@ downloads-test/
 testfiles/
 *.crdownload
 .DS_Store
+.perf/

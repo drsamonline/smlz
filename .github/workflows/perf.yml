@@ -1,0 +1,40 @@
+name: Performance
+
+# Time is the axis the other gates cannot see: every check can pass while the page
+# gets ten times slower. The ceilings here are smoke alarms, not ratchets — a
+# shared runner's clock is noisy — but the numbers are printed every run, so drift
+# is visible in the log before a reader feels it.
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - "app.js"
+      - "archive.js"
+      - "lib.js"
+      - "strings.js"
+      - "styles.css"
+      - "index.html"
+      - "tools/perf.js"
+  schedule:
+    - cron: "13 7 * * 1"      # Mondays, 07:13 UTC
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # was @v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020   # was @v4
+        with:
+          node-version: "20"
+      - name: A Chromium
+        run: npm install --no-save puppeteer-core
+      - name: Measure, and fail only above the ceilings
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: node tools/perf.js --check

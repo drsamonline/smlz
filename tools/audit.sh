@@ -42,6 +42,8 @@ run "syntax"              bash -c 'for f in archive.js app.js lib.js strings.js 
 if [ "$FAST" -eq 0 ]; then
   run "browser tests"     node browser-test.js
   run "ratio gate"        node tools/bench.js --check
+  run "performance"       node tools/perf.js --check
+  run "performance"       node tools/perf.js --check
 fi
 
 printf '\n\033[1m%d passed, %d failed\033[0m\n' "$pass" "$fail"

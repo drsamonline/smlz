@@ -11,6 +11,33 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.22.0 — 2026-11-29
+
+Time, the axis every other gate could not see.
+
+### Added
+
+- **`tools/perf.js`** measures three things and prints them as a table: cold start,
+  cold start with the CPU throttled to a quarter, and opening a 5,000-entry
+  archive. Medians of three runs.
+- **A `Performance` workflow** runs it weekly and on any change to the page or the
+  engine, so a change that makes the page ten times slower fails a build.
+
+### Deliberately not a ratchet
+
+Time on a shared runner is noisy: the same commit measured 1.2 s and 6 s in
+consecutive runs here. So the ceilings are three to five times what a laptop
+measures — 8 s, 25 s, 15 s — and they exist to catch a disaster, not to police a
+hundred milliseconds. The numbers are printed every run, so drift is visible in
+the log before a reader feels it. A tight time gate would have failed CI for no
+reason, and a gate that cries wolf gets switched off.
+
+### Also
+
+A structural bound beside the row cap: for 5,000 entries the list may not build
+more than 6,000 nodes. The row count alone could be preserved while the work moved
+somewhere else.
+
 ## 1.21.0 — 2026-11-29
 
 Concurrency and what is left behind.
