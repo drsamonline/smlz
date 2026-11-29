@@ -662,6 +662,37 @@ function reset(dir) {
     if (paths !== "deep/nested/one.txt,two.txt") throw new Error("paths: " + paths);
   });
 
+  await check("DEFLATE can be written raw or wrapped, and says which", async () => {
+    await settle(page);
+    reset(DL);
+    await page.click("#extractMode");
+    await page.click("#compressMode");
+    await page.select("#archiveFormat", "DEFLATE");
+    await page.select("#deflateWrapper", "raw");
+    const input = await page.$("#fileInput");
+    await input.uploadFile(path.join(FILES, "notes.txt"));
+    await page.waitForSelector("#workspace:not([hidden])");
+    await page.click("#mainBtn");
+
+    const file = await waitForFile(DL, /\.raw\.deflate$/);
+    const opened = await Archive.open(new Uint8Array(readWhenComplete(file)));
+    const body = Buffer.from(await opened.entries[0].getBytes()).toString();
+    if (!body.includes("smlz end to end")) throw new Error("raw stream did not read back");
+    const note = await page.$eval("#reportNote", el => el.innerText);
+    if (!/raw DEFLATE/i.test(note)) throw new Error("report note reads: " + note);
+  });
+
+  await check("a gzip's own header is shown with the result", async () => {
+    await settle(page);
+    reset(DL);
+    await page.select("#archiveFormat", "GZIP");
+    await page.click("#mainBtn");
+    await waitForFile(DL, /\.gz$/);
+    const report = await page.$eval("#reportList", el => el.innerText);
+    if (!/gzip header/i.test(report)) throw new Error("report reads: " + report);
+    if (!/name notes\.txt/.test(report)) throw new Error("header detail: " + report);
+  });
+
   await check("a file that is not an archive is refused in words", async () => {
     await page.click("#compressMode");
     await page.click("#extractMode");

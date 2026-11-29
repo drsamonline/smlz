@@ -183,6 +183,7 @@
       : t("or browse to choose");
     $("compressOptions").hidden = state.mode !== "compress";
     $("zipSettings").hidden = format !== "ZIP";
+    $("deflateSettings").hidden = format !== "DEFLATE";
     $("fileTypeBadges").innerHTML = state.mode === "compress"
       ? "<span>zip · tar · tar.gz · gzip · deflate</span><span>100 MB each · 300 MB total</span>"
       : verifying
@@ -951,25 +952,34 @@
       if (format === "GZIP") {
         var file = state.files[0];
         return A.gzipNamed(packName(file), payload[0].data, new Date(file.lastModified || Date.now())).then(function (bytes) {
+          var info = A.gzipInfo(bytes);
           return { name: packName(file) + ".gz", bytes: bytes, mime: "application/gzip",
+                   gzip: info,
                    note: "The stream carries the name " + packName(file) + ", so it unpacks as itself." };
         });
       }
-      return A.deflate(payload[0].data).then(function (bytes) {
-        return { name: packName(state.files[0]) + ".deflate", bytes: bytes, mime: "application/octet-stream", note: "A raw DEFLATE stream, zlib-wrapped." };
+      var raw = $("deflateWrapper").value === "raw";
+      var pack = raw ? A.deflateRaw(payload[0].data) : A.deflate(payload[0].data);
+      return pack.then(function (bytes) {
+        return {
+          name: packName(state.files[0]) + (raw ? ".raw.deflate" : ".deflate"),
+          bytes: bytes,
+          mime: "application/octet-stream",
+          note: raw ? "A raw DEFLATE stream, no wrapper." : "A zlib-wrapped DEFLATE stream."
+        };
       });
     }).then(function (result) {
       checkpoint();
       /* Self-check: reopen what was just written and compare it with what went in.
          An archive that cannot restore itself is not a download, it is a bug. */
       var checkable = format === "ZIP" || format === "TAR" || format === "TAR.GZ";
-      if (!checkable) return { result: result, verdict: null };
+      if (!checkable) return { result: result, verdict: null, gzip: result.gzip || null };
       progress(75, "Checking the archive against its contents…");
       return A.verifyArchive(result.bytes, payload).then(function (verdict) {
         if (!verdict.ok) {
           throw new Error("The archive failed its own check: " + verdict.problems.join("; ") + ". Nothing was downloaded.");
         }
-        return { result: result, verdict: verdict };
+        return { result: result, verdict: verdict, gzip: result.gzip || null };
       });
     }).then(function (out) {
       checkpoint();
@@ -987,12 +997,17 @@
       $("ratioText").textContent = original ? Math.round(share) + "% of the original" : "—";
       $("ratioBar").style.width = Math.max(3, Math.min(100, share)) + "%";
 
-      showReport(t("What was written"), result.note, [
+      var pairs = [
         ["archive", result.name],
         ["files", String(payload.length)],
         ["size", fmt(result.bytes.length) + " of " + fmt(original)],
         ["self-check", out.verdict ? "verified — reopened and compared, " + out.verdict.checked + " of " + payload.length + " entries" : "not applicable to a single stream"]
-      ], null);
+      ];
+      if (out.gzip) {
+        pairs.push(["gzip header", "name " + (out.gzip.name || "—") + ", os " + out.gzip.os +
+          (out.gzip.extraFlags === 2 ? ", maximum effort" : out.gzip.extraFlags === 4 ? ", fastest" : "")]);
+      }
+      showReport(t("What was written"), result.note, pairs, null);
       return result;
     });
   }

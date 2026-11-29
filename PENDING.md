@@ -4,7 +4,7 @@
 |---|---|
 | Repository | https://github.com/drsamonline/smlz |
 | This page, rendered | https://drsamonline.github.io/smlz/pending.html |
-| Version | 1.11.0 |
+| Version | 1.12.0 |
 | Owner | Dr Sohil Momin — sohilmomin2000@gmail.com |
 | Updated | 2026-11-29 |
 | Rule | A row is only in **Shipped** with a command or a commit behind it. Everything else is a claim, and claims live in the other sections. |
@@ -97,6 +97,10 @@
 | S81 | Preview an entry before unpacking: text in place, images as images | `browser-test.js` "an entry can be previewed" |
 | S82 | Save to folder through the File System Access API — no ZIP, no 250 MB ceiling | `browser-test.js` "the folder writer writes paths" drives the walk with a mock directory. **Not verified: the native picker itself** — no headless browser can click it |
 | S83 | The smoke check also runs daily, not only on a push | `.github/workflows/smoke.yml` schedule |
+| S84 | A gzip's own header fields (name, OS, effort) are shown with the result | `test-node.js` "a gzip header's own fields"; `browser-test.js` "a gzip's own header is shown" |
+| S85 | DEFLATE can be written raw or zlib-wrapped, chosen in the page and named in the report | `test-node.js` "a raw DEFLATE stream reads"; `browser-test.js` "DEFLATE can be written raw" |
+| S86 | Interop widened: python's ZIP comment and TAR symlink read by us; our unicode entry read by python | `test-interop.js` 6 checks |
+| S87 | A ratio gate: `node tools/bench.js --check` fails when a row in FINDINGS moves by more than 3 points | `ratio.yml`, weekly and on any change to the engine |
 
 ## 2. Blocked on the owner
 
@@ -118,8 +122,6 @@
 | ID | Enhancement | Why it matters | Effort | Value | Gate |
 |---|---|---|---|---|---|
 | E01 | ZIP64 writing (current writer is 32-bit) | archives over 4 GiB or 65,535 entries cannot be produced | M | High | D05 |
-| E08 | GZIP header detail (comment, OS, XFL) in the report | cheap provenance | S | Low | none |
-| E09 | Raw vs zlib-wrapped DEFLATE as an explicit choice | the app writes zlib-wrapped and reads both | S | Low | none |
 | E11 | Detect `.hzpkg` (heavenzip) by magic and name it | one more fleet format recognised instead of "unknown" | S | Med | none |
 | F01 | **E11 withdrawn.** `.hzpkg` has no magic of its own — read heavenzip's `src/orchestrator/detector.cpp`: it detects the *input* type, and `compress` writes the last tool's output plus a `.hzpipeline` sidecar. There is nothing for a browser to sniff, so the honest answer is that smlz cannot recognise one. | a wrong signature would be worse than no signature | — | — | — |
 | E15 | Zstandard / Brotli read+write via WASM | would break the zero-dependency rule | L | High | D01 |
@@ -203,4 +205,7 @@
 | 2026-11-29 | `GET /repos/drsamonline/smlz/pages` | `built`, from `3b7f277`, custom 404, https enforced |
 | 2026-11-29 | `Smoke` workflow against the live URL | all 13 files 200; the page is the app (run on `dd998e8`) |
 | 2026-11-29 | `node test-node.js` after this pass | 44 passed, 0 failed |
-| 2026-11-29 | `node browser-test.js` after this pass | 25 passed, 0 failed |
+| 2026-11-29 | `node browser-test.js` after this pass | 27 passed, 0 failed |
+| 2026-11-29 | `node test-node.js` after this pass | 46 passed, 0 failed |
+| 2026-11-29 | `node test-interop.js` after this pass | 6 passed, 0 failed |
+| 2026-11-29 | `node tools/bench.js --check` | every row within 3 points of the committed table |

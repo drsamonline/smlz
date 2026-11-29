@@ -20,6 +20,7 @@ const Export = require("../vendor/export-kit.js");
 const ROOT = path.join(__dirname, "..");
 const FINDINGS = path.join(ROOT, "docs", "FINDINGS.md");
 const BEGIN = "<!-- bench:start -->";
+const TOLERANCE = 3;   /* percentage points of the original size */
 const END = "<!-- bench:end -->";
 
 /* Deterministic pseudo-random bytes: a generator, not Math.random, so the same
@@ -111,11 +112,48 @@ async function main() {
     });
   }
 
+  const live = {};
+  rows.forEach(row => { live[row.name] = parseFloat(row.zip); });
+
   const head = "| file | original | ZIP deflate | ZIP store | TAR | TAR.GZ | GZIP |\n"
     + "|---|---|---|---|---|---|---|";
   const body = rows.map(r => `| ${r.name} | ${(r.original / 1024).toFixed(0)} KB | ${r.zip} | ${r.store} | ${r.tar} | ${r.tgz} | ${r.gz} |`).join("\n");
   const stamp = `Measured ${new Date().toISOString().slice(0, 10)} on Node ${process.versions.node} / ${process.platform}-${process.arch}. Sizes are the share of the original; times are one run, not a benchmark.`;
   const block = `${BEGIN}\n${head}\n${body}\n\n${stamp}\n${END}`;
+
+  if (process.argv.includes("--check")) {
+    /* The table in FINDINGS.md is a claim about the engine. Recompute and compare:
+       a change in the engine that quietly costs ten points of ratio should fail a
+       build, and nothing else in CI would notice. */
+    const committed = fs.readFileSync(FINDINGS, "utf8");
+    const block = committed.slice(committed.indexOf(BEGIN) + BEGIN.length, committed.indexOf(END));
+    const rows = block.split("\n").filter(line => line.startsWith("| ") && !line.startsWith("| file"));
+    const expected = {};
+    rows.forEach(line => {
+      const cells = line.split("|").map(cell => cell.trim());
+      expected[cells[1]] = parseFloat(cells[3]);   /* the ZIP deflate column */
+    });
+
+    const problems = [];
+    rows.forEach((line, index) => {
+      const cells = line.split("|").map(cell => cell.trim());
+      const name = cells[1];
+      const want = expected[name];
+      const got = parseFloat(rows[index] && live[name] ? live[name] : "NaN");
+      if (Number.isNaN(want) || Number.isNaN(got)) return;
+      if (Math.abs(got - want) > TOLERANCE) {
+        problems.push(`${name}: the table says ${want}%, this run measures ${got}%`);
+      }
+    });
+
+    if (problems.length) {
+      problems.forEach(problem => console.log("  FAIL " + problem));
+      console.log(`\n${problems.length} row(s) moved by more than ${TOLERANCE} points`);
+      process.exit(1);
+    }
+    console.log(`every row is within ${TOLERANCE} points of the committed table`);
+    return;
+  }
 
   if (process.argv.includes("--write")) {
     const current = fs.readFileSync(FINDINGS, "utf8");

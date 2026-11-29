@@ -855,7 +855,10 @@
       name: name,
       comment: comment,
       mtime: mtime ? new Date(mtime * 1000) : null,
-      headerSize: p
+      headerSize: p,
+      /* XFL: 2 = maximum compression, 4 = fastest. OS: 3 = Unix, 0 = FAT, 255 = unknown. */
+      extraFlags: b[8],
+      os: b[9]
     };
   }
   A.gzipInfo = gzipInfo;
@@ -1030,6 +1033,7 @@
           kind: "single",
           format: "gzip",
           members: walked.members.length,
+          gzip: { name: info.name, comment: info.comment, os: info.os, extraFlags: info.extraFlags, mtime: info.mtime },
           entries: [{
             path: name || "decompressed",
             size: inner.length,

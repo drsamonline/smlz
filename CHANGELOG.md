@@ -11,6 +11,26 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.12.0 — 2026-11-29
+
+Small things, and a gate on the number that sells the app.
+
+### Added
+
+- **Raw or wrapped DEFLATE**, chosen in the page: `.deflate` (zlib) or
+  `.raw.deflate`, and the report says which it wrote.
+- **The gzip header's own fields** — the name inside the stream, the OS byte and
+  whether the writer asked for speed or maximum — are shown with the result.
+- **A ratio gate.** `node tools/bench.js --check` recomputes the table in
+  `docs/FINDINGS.md` and fails when a row moves by more than three points. It runs
+  weekly and on any change to the engine, because a ratio is a product claim and
+  nothing else in CI would notice it rotting.
+
+### Changed
+
+- Interop widened: python's ZIP comment and TAR symlink are read by the engine,
+  and python reads a unicode entry the engine wrote.
+
 ## 1.11.0 — 2026-11-29
 
 Look before you unpack, and write straight to a folder.

@@ -622,6 +622,28 @@ function textOf(bytes) {
     assert.strictEqual(opened.entries[0].crcMismatch, true);
   });
 
+  await test("a gzip header's own fields are reported", async () => {
+    const stream = await Archive.gzipNamed("note.txt", bytesOf("hi\n"));
+    const info = Archive.gzipInfo(stream);
+    assert.strictEqual(info.os, 3);            /* Unix, as the writer sets */
+    assert.strictEqual(info.extraFlags, 0);    /* the platform sets neither fast nor max */
+    const opened = await Archive.open(stream);
+    assert.strictEqual(opened.gzip.name, "note.txt");
+    assert.strictEqual(opened.gzip.os, 3);
+    assert.ok(opened.gzip.mtime instanceof Date);
+  });
+
+  await test("a raw DEFLATE stream reads without its wrapper", async () => {
+    const payload = bytesOf("no wrapper here\n");
+    const raw = await Archive.deflateRaw(payload);
+    const wrapped = await Archive.deflate(payload);
+    assert.notStrictEqual(raw.length, wrapped.length);
+    for (const stream of [raw, wrapped]) {
+      const opened = await Archive.open(stream);
+      assert.strictEqual(textOf(await opened.entries[0].getBytes()), "no wrapper here\n");
+    }
+  });
+
   await test("human sizes read the way people say them", () => {
     assert.strictEqual(Archive.human(512), "512 B");
     assert.strictEqual(Archive.human(1536), "1.5 KB");

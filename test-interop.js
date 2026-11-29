@@ -61,6 +61,15 @@ with tarfile.open(os.path.join(out, "py.tar"), "w", format=tarfile.GNU_FORMAT) a
     t.addfile(info, io.BytesIO(b"deep\\n"))
 with gzip.open(os.path.join(out, "py.csv.gz"), "wb") as g:
     g.write(b"col\\n1\\n2\\n")
+with zipfile.ZipFile(os.path.join(out, "commented.zip"), "w") as z:
+    z.writestr("a.txt", "a\\n")
+    z.comment = b"written by python"
+with tarfile.open(os.path.join(out, "linked.tar"), "w") as t:
+    data = b"target\\n"
+    info = tarfile.TarInfo("real.txt"); info.size = len(data)
+    t.addfile(info, io.BytesIO(data))
+    link = tarfile.TarInfo("link.txt"); link.type = tarfile.SYMTYPE; link.linkname = "real.txt"
+    t.addfile(link)
 print("made")
 `;
 
@@ -73,6 +82,7 @@ with zipfile.ZipFile(os.path.join(root, "engine.zip")) as z:
     report["zip_crc"] = "ok" if bad is None else bad
     report["zip_names"] = sorted(z.namelist())
     report["zip_text"] = z.read("notes.txt").decode()
+    report["zip_unicode"] = z.read("naïve/नमस्ते.txt").decode()
 with tarfile.open(os.path.join(root, "engine.tar")) as t:
     report["tar_names"] = sorted(t.getnames())
     report["tar_text"] = t.extractfile("dir/notes.txt").read().decode()
@@ -132,7 +142,8 @@ print(json.dumps(report))
       const files = [
         { name: "notes.txt", data: text("engine wrote this\n") },
         { name: "dir/notes.txt", data: text("nested\n") },
-        { name: "big.bin", data: Uint8Array.from({ length: 40000 }, (_, i) => i % 251) }
+        { name: "big.bin", data: Uint8Array.from({ length: 40000 }, (_, i) => i % 251) },
+        { name: "naïve/नमस्ते.txt", data: text("unicode name\n") }
       ];
       fs.writeFileSync(path.join(dir, "engine.zip"), Buffer.from(await Export.zipCompressed(files)));
       fs.writeFileSync(path.join(dir, "engine.tar"), Buffer.from(Archive.tarWrite(files)));
@@ -147,6 +158,19 @@ print(json.dumps(report))
       if (report.tar_text !== "nested\n") throw new Error("tar text: " + JSON.stringify(report.tar_text));
       if (!report.tgz_is_tar) throw new Error("the .tar.gz did not unpack to a TAR");
       if (report.gz_text !== "engine wrote this\n") throw new Error("gz text: " + JSON.stringify(report.gz_text));
+      if (report.zip_unicode !== "unicode name\n") throw new Error("python read the unicode entry as: " + JSON.stringify(report.zip_unicode));
+    });
+
+    await check("a ZIP comment and a TAR symlink that python wrote are read", async () => {
+      const commented = await Archive.open(new Uint8Array(fs.readFileSync(path.join(dir, "commented.zip"))));
+      if (commented.comment !== "written by python") throw new Error("comment: " + JSON.stringify(commented.comment));
+
+      const linked = await Archive.open(new Uint8Array(fs.readFileSync(path.join(dir, "linked.tar"))));
+      const names = linked.entries.map(e => e.path);
+      if (names.join(",") !== "real.txt") throw new Error("entries: " + names.join(","));
+      if (!linked.skipped.length || linked.skipped[0].label !== "symlink" || linked.skipped[0].name !== "link.txt") {
+        throw new Error("skipped: " + JSON.stringify(linked.skipped));
+      }
     });
 
     await check("the engine verifies its own output the way python sees it", async () => {
