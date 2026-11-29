@@ -1205,34 +1205,6 @@
     if (stored) document.documentElement.setAttribute("data-theme", stored);
   } catch (e) { /* private mode: the system preference is enough */ }
 
-  /* the source, zipped, from the same folder this page was served from */
-  var PROJECT_FILES = ["index.html", "theme.css", "styles.css", "archive.js", "lib.js", "strings.js", "app.js", "sw.js", "manifest.webmanifest", "vendor/export-kit.js", "README.md"];
-
-  $("downloadProject").addEventListener("click", function () {
-    var button = $("downloadProject");
-    var label = button.querySelector(".label");
-    var original = label.textContent;
-    button.disabled = true;
-    label.textContent = "Packing…";
-
-    Promise.all(PROJECT_FILES.map(function (path) {
-      return fetch(path).then(function (response) {
-        if (!response.ok) throw new Error("missing");
-        return response.text().then(function (text) { return { name: path, data: text }; });
-      });
-    })).then(function (files) {
-      return E.zipCompressed(files).then(function (bytes) {
-        download("smlz-project.zip", bytes, "application/zip");
-      });
-    }).catch(function () {
-      showMessage("The source files could not be read here. They are in the repository instead.",
-        { href: "https://github.com/drsamonline/smlz", label: "Open the repository" });
-    }).then(function () {
-      button.disabled = false;
-      label.textContent = original;
-    });
-  });
-
   /* Offline install: the shell is cached so a second visit needs no network.
      It is a bonus, never a requirement — a failure here changes nothing else. */
   if ("serviceWorker" in navigator && location.protocol !== "file:") {

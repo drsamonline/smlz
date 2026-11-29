@@ -19,7 +19,10 @@ It is the browser front door of the **CHCE fleet** — the compression family bu
 around [ziptastic](https://github.com/drsamonline/ziptastic) and
 [heavenzip](https://github.com/drsamonline/heavenzip).
 
-Live: **https://drsamonline.github.io/smlz/** (Pages, branch `main`, folder `/`).
+Live: **https://drsamonline.github.io/smlz/** — GitHub Pages, branch `main`, folder `/`.
+
+Deployment is GitHub Pages and nothing else: no Netlify, no Vercel, no deploy
+workflow, no build step. What is committed is what is served.
 
 What shipped, what is blocked and every enhancement proposed: **[the ledger](PENDING.md)** · [as a page](docs/pending.html).
 

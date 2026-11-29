@@ -13,6 +13,7 @@ Read `PROJECT_OVERVIEW.md` first: it is the boundary. This file is the method.
 | 5 | Every claim in the README, the page or the ledger has a command or a commit behind it. | the badge that lied in kosh is the cautionary tale |
 | 6 | Never edit `docs/pending.html` by hand. Edit `PENDING.md`, then run `python3 tools/build_pending.py`. | CI fails on drift |
 | 7 | Nothing is "done" until `node test-node.js`, `node browser-test.js` and `python3 tools/build_pending.py --check` have run and their output has been read. | a green commit is not a passing test |
+| 8 | Deploy to GitHub Pages and nothing else. No Netlify, no Vercel, no deploy workflow. | one host, one behaviour: what is committed is what is served |
 
 ## The loop
 

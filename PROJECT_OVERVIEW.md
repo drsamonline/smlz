@@ -16,6 +16,7 @@ CHCE formats it cannot read and where to take them.
 | **Is not** | a codec, an engine, an orchestrator, a file workbench, a text canonicaliser, or a rule set |
 | **Uses** | the platform's `CompressionStream` / `DecompressionStream` and `crypto.subtle`; `vendor/export-kit.js` for ZIP writing and CRC-32 |
 | **Never** | links GPL/LGPL code, spawns a process, fetches anything at run time, decodes CHCE, or guesses at a format it does not know |
+| **Deploys** | GitHub Pages only — branch `main`, folder `/`. No Netlify, no Vercel, no deploy workflow, no build step |
 
 ## Why the boundary is drawn here
 

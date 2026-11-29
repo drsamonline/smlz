@@ -11,6 +11,23 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.9.0 — 2026-11-29
+
+One host, and one less button.
+
+### Removed
+
+- **The "Project ZIP" button.** It fetched the app's own files and zipped them, so
+  a reader could take a copy — but the copy is the repository, which is one click
+  away and always current. The button and its handler are gone; nothing else used
+  them.
+
+### Changed
+
+- Deployment is stated plainly as GitHub Pages and nothing else — no Netlify, no
+  Vercel, no deploy workflow, no build step. The README, PROJECT_OVERVIEW and
+  AGENT_PROMPT all say so, so a future session does not invent one.
+
 ## 1.8.0 — 2026-11-29
 
 Split archives, a library out of the screen, and errors that say what to do.

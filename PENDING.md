@@ -4,7 +4,7 @@
 |---|---|
 | Repository | https://github.com/drsamonline/smlz |
 | This page, rendered | https://drsamonline.github.io/smlz/pending.html (needs Pages enabled — see B01) |
-| Version | 1.8.0 |
+| Version | 1.9.0 |
 | Owner | Dr Sohil Momin — sohilmomin2000@gmail.com |
 | Updated | 2026-11-29 |
 | Rule | A row is only in **Shipped** with a command or a commit behind it. Everything else is a claim, and claims live in the other sections. |
@@ -86,12 +86,14 @@
 | S70 | `lib.js` — filtering, sorting, sampling, next-step and manifest assembly out of the DOM, tested in node | `test-node.js` four library checks |
 | S71 | An error carries a next step, and a drop while a job runs is announced instead of swallowed | `browser-test.js` "an error says what to do next" |
 | S72 | The browser suite stopped racing its own downloads (`settle`, `readWhenComplete`) — five clean runs in a row | five consecutive runs, 22/22 |
+| S73 | The "Project ZIP" button and its handler removed — the source is the repository | `grep downloadProject index.html app.js` → nothing; 22/22 browser checks |
+| S74 | Deployment stated as GitHub Pages only, in README, PROJECT_OVERVIEW and AGENT_PROMPT | three files; no Netlify or Vercel anywhere in the tree |
 
 ## 2. Blocked on the owner
 
 | ID | Item | Why it is blocked | Exact action |
 |---|---|---|---|
-| B01 | GitHub Pages not enabled | `GET /repos/drsamonline/smlz/pages` → 404; `POST` → 403 (the GitHub App is not an admin) | Settings → Pages → Source *Deploy from a branch* → `main` → `/ (root)` |
+| B01 | GitHub Pages not enabled | `GET /repos/drsamonline/smlz/pages` → 404; `POST` → 403 (the GitHub App is not an admin) | https://github.com/drsamonline/smlz/settings/pages → Source *Deploy from a branch* → `main` → `/ (root)` → Save |
 | B02 | Repo description empty — the hub and profile print "No description yet." | `PATCH /repos/...` → 403 for the App | Settings → Description: `The CHCE browser front door — pack and unpack ZIP, TAR, TAR.GZ, GZIP and DEFLATE in a tab. No upload, no account, no CDN.` |
 | B03 | Homepage unset | same 403 | Settings → Website: `https://drsamonline.github.io/smlz/` |
 | B04 | Topics unset (siblings carry `chce`, `compression`, …) | same 403 | Settings → Topics: `chce`, `compression`, `zip`, `tar`, `gzip`, `offline-first`, `browser` |
@@ -194,3 +196,4 @@
 | 2026-11-29 | `node test-node.js` after this pass | 43 passed, 0 failed |
 | 2026-11-29 | `node browser-test.js` five times | 22/22 each |
 | 2026-11-29 | `node tools/bench.js --write` | table refreshed after the engine changes |
+| 2026-11-29 | `node browser-test.js` after removing the button | 22 passed, 0 failed |
