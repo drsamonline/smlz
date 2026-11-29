@@ -4,7 +4,7 @@
 |---|---|
 | Repository | https://github.com/drsamonline/smlz |
 | This page, rendered | https://drsamonline.github.io/smlz/pending.html (needs Pages enabled — see B01) |
-| Version | 1.9.0 |
+| Version | 1.10.0 |
 | Owner | Dr Sohil Momin — sohilmomin2000@gmail.com |
 | Updated | 2026-11-29 |
 | Rule | A row is only in **Shipped** with a command or a commit behind it. Everything else is a claim, and claims live in the other sections. |
@@ -88,19 +88,19 @@
 | S72 | The browser suite stopped racing its own downloads (`settle`, `readWhenComplete`) — five clean runs in a row | five consecutive runs, 22/22 |
 | S73 | The "Project ZIP" button and its handler removed — the source is the repository | `grep downloadProject index.html app.js` → nothing; 22/22 browser checks |
 | S74 | Deployment stated as GitHub Pages only, in README, PROJECT_OVERVIEW and AGENT_PROMPT | three files; no Netlify or Vercel anywhere in the tree |
+| S75 | Pages enabled by the owner; the site builds from `main` / and answers at `/smlz/` | `GET /repos/drsamonline/smlz/pages` → `status: built`, commit `3b7f277`, `custom_404: true`, `https_enforced: true` |
+| S76 | Live badge in the README, and the `/smlz/` line retired from `tools/known-missing.txt` | the link checker no longer warns about this site |
+| S77 | `Smoke` workflow: after every push and every Pages build, the live URL is asked for all 13 files and three markers | `.github/workflows/smoke.yml` |
 
 ## 2. Blocked on the owner
 
 | ID | Item | Why it is blocked | Exact action |
 |---|---|---|---|
-| B01 | GitHub Pages not enabled | `GET /repos/drsamonline/smlz/pages` → 404; `POST` → 403 (the GitHub App is not an admin) | https://github.com/drsamonline/smlz/settings/pages → Source *Deploy from a branch* → `main` → `/ (root)` → Save |
 | B02 | Repo description empty — the hub and profile print "No description yet." | `PATCH /repos/...` → 403 for the App | Settings → Description: `The CHCE browser front door — pack and unpack ZIP, TAR, TAR.GZ, GZIP and DEFLATE in a tab. No upload, no account, no CDN.` |
 | B03 | Homepage unset | same 403 | Settings → Website: `https://drsamonline.github.io/smlz/` |
 | B04 | Topics unset (siblings carry `chce`, `compression`, …) | same 403 | Settings → Topics: `chce`, `compression`, `zip`, `tar`, `gzip`, `offline-first`, `browser` |
 | B05 | Hub has not picked smlz up yet | last refresh 2026-11-28 12:14 UTC, before the catalogue commit; `workflow_dispatch` → 403 | Actions → *Refresh project hub* → Run workflow (or wait for 03:37 UTC) |
 | B06 | Catalogue description was overwritten to "No description yet." | the profile workflow reconciles descriptions from the GitHub API, which is empty | fixed by B02, then B05 |
-| B07 | `demo: true` in the catalogue is not yet true | nothing is deployed | fixed by B01 |
-| B08 | Live badge absent from the README | would be a false claim until B01 | add `badge-live.svg` after B01 |
 
 ## 3. Left, queued (work I can do without you)
 
@@ -135,7 +135,6 @@
 
 | ID | Enhancement | Why it matters | Effort | Value | Gate |
 |---|---|---|---|---|---|
-| E46 | Post-deploy smoke test against the live URL | proves Pages serves what CI tested | S | Med | B01 |
 
 ## 7. Enhancements — repo and family
 
@@ -197,3 +196,5 @@
 | 2026-11-29 | `node browser-test.js` five times | 22/22 each |
 | 2026-11-29 | `node tools/bench.js --write` | table refreshed after the engine changes |
 | 2026-11-29 | `node browser-test.js` after removing the button | 22 passed, 0 failed |
+| 2026-11-29 | `GET /repos/drsamonline/smlz/pages` | `built`, from `3b7f277`, custom 404, https enforced |
+| 2026-11-29 | `Smoke` workflow against the live URL | see the run on `main` — the site answers and serves all 13 files |

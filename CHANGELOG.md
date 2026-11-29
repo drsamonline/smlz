@@ -11,6 +11,23 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.10.0 — 2026-11-29
+
+Live.
+
+### Added
+
+- **The live badge**, now that the site answers.
+- **A `Smoke` workflow.** After every push and every Pages build it asks the live
+  URL for the thirteen files the app needs and for three markers in the page —
+  the title, the engine script, the manifest. A deploy that succeeds and serves
+  the wrong thing is a failure this catches.
+
+### Changed
+
+- The `/smlz/` line came out of `tools/known-missing.txt`: the link checker found
+  it answering, which is exactly how that file is meant to retire itself.
+
 ## 1.9.0 — 2026-11-29
 
 One host, and one less button.

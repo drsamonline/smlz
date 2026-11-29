@@ -2,5 +2,4 @@
 # A line here turns a FAIL into a WARN. Remove it when the reason is gone; the
 # weekly run will tell you, because the link will start answering.
 #
-# https://drsamonline.github.io/smlz/   Pages is not enabled yet (PENDING.md B01)
 # https://drsamonline.github.io/a2z/    a2z has no Pages site yet
