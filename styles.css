@@ -874,3 +874,49 @@ footer a:hover { color: var(--primary); }
   border-radius: 8px; background:
     repeating-conic-gradient(var(--code-bg) 0% 25%, transparent 0% 50%) 50% / 16px 16px;
 }
+
+/* ------------------------------------------------- forced colours (Windows
+   High Contrast and friends). Author colours are replaced by the reader's own
+   palette, so anything that relied on a background for its shape needs a border,
+   and anything that is a button should keep the system's button colours. */
+@media (forced-colors: active) {
+  .drop,
+  .card,
+  .workspace,
+  .sheet,
+  .field,
+  .btn,
+  .tab,
+  .icon-btn,
+  .row .tag,
+  .row .note,
+  .filters,
+  .preview,
+  .badges span {
+    border: 1px solid CanvasText;
+  }
+
+  .btn-primary,
+  .tab[aria-pressed="true"] {
+    background: Highlight;
+    color: HighlightText;
+    border: 1px solid Highlight;
+  }
+
+  .meter .fill,
+  .progress .fill,
+  .eyebrow i,
+  .brand .mark {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .row .pick { forced-color-adjust: none; }
+
+  :where(button, select, a, [tabindex]):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  .nextstep, .row .what small { color: CanvasText; }
+}

@@ -4,7 +4,7 @@
 |---|---|
 | Repository | https://github.com/drsamonline/smlz |
 | This page, rendered | https://drsamonline.github.io/smlz/pending.html |
-| Version | 1.14.0 |
+| Version | 1.15.0 |
 | Owner | Dr Sohil Momin — sohilmomin2000@gmail.com |
 | Updated | 2026-11-29 |
 | Rule | A row is only in **Shipped** with a command or a commit behind it. Everything else is a claim, and claims live in the other sections. |
@@ -116,6 +116,9 @@
 | S100 | `tools/check_release.py`: `VERSION` must be the version that was tagged; CI fetches tags so it can tell | it failed on its first run — `VERSION 1.13.2` against tag `v1.13.0` — then passed after tagging `v1.13.3` |
 | S101 | An accessibility audit in the browser suite: eight rules in three states (light, dark, with a workspace) | `browser-test.js` "the page is accessible in both themes" |
 | S102 | Muted text darkened from `#6d7288` to `#646a7e` — the audit measured 4.34:1 against a 4.5 floor on the badges and row tags | 4.68:1 on the lightest surface the app uses |
+| S103 | The accessibility audit also covers `pending.html` and `404.html`, and fails on a console error there | `browser-test.js` "the other pages are accessible too" |
+| S104 | Forced-colours support: borders where a background carried the shape, system colours on the primary button and the progress fills | `browser-test.js` "the page survives forced colours", emulated through CDP |
+| S105 | The audit composites translucent backgrounds instead of skipping them — it had read a half-transparent button as the page behind it | found by S104: contrast 1.00 on "Compress"; fixed in the audit, not the page |
 
 ## 2. Blocked on the owner
 
@@ -220,3 +223,4 @@
 | 2026-11-29 | `bash tools/audit.sh` | 11 gates, 0 failed |
 | 2026-11-29 | `python3 tools/check_release.py` | failed first (1.13.2 vs v1.13.0), then passed on `v1.13.3` |
 | 2026-11-29 | `node browser-test.js` with the accessibility audit | 29 passed; the audit found 4 contrast failures at 4.34:1, fixed to 4.68:1 |
+| 2026-11-29 | `node browser-test.js` with five a11y states and forced colours | 31 passed |

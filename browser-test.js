@@ -177,14 +177,27 @@ async function a11y(page) {
       };
       return 0.2126 * channel(colour.r) + 0.7152 * channel(colour.g) + 0.0722 * channel(colour.b);
     };
+    /* Composite every background up the tree, alpha and all. Skipping anything
+       translucent reads a half-transparent button as the page behind it, which is
+       how this audit first reported white-on-white in forced colours. */
     const backgroundOf = el => {
+      const layers = [];
       let node = el;
-      while (node && node !== document.documentElement) {
+      while (node) {
         const colour = parse(getComputedStyle(node).backgroundColor);
-        if (colour && colour.a > 0.85) return colour;
+        if (colour && colour.a > 0) layers.push(colour);
         node = node.parentElement;
       }
-      return { r: 255, g: 255, b: 255, a: 1 };
+      let base = { r: 255, g: 255, b: 255 };
+      for (let i = layers.length - 1; i >= 0; i--) {
+        const layer = layers[i];
+        base = {
+          r: Math.round(layer.r * layer.a + base.r * (1 - layer.a)),
+          g: Math.round(layer.g * layer.a + base.g * (1 - layer.a)),
+          b: Math.round(layer.b * layer.a + base.b * (1 - layer.a))
+        };
+      }
+      return base;
     };
     const samples = [...document.querySelectorAll("p, small, b, h1, h2, h3, span, a, button, label, option, .tag, .note")].slice(0, 500);
     samples.forEach(el => {
@@ -839,6 +852,58 @@ function reset(dir) {
     await input.uploadFile(path.join(FILES, "notes.txt"), path.join(FILES, "table.csv"));
     await page.waitForSelector("#workspace:not([hidden])");
     await audit();
+  });
+
+  await check("the other pages are accessible too, and raise no errors", async () => {
+    const errors = [];
+    for (const path of ["pending.html", "404.html"]) {
+      const view = await browser.newPage();
+      const raised = [];
+      view.on("pageerror", error => raised.push(path + ": " + error.message));
+      view.on("console", message => { if (message.type() === "error") raised.push(path + ": " + message.text()); });
+      const response = await view.goto(origin + path, { waitUntil: "load" });
+      if (!response || response.status() !== 200) throw new Error(path + " answered " + (response && response.status()));
+
+      const problems = await a11y(view);
+      await view.close();
+      if (raised.length) errors.push(...raised);
+      if (problems.length) {
+        throw new Error(path + ": " + problems.length + " issue(s): " + problems.slice(0, 5).join(" | "));
+      }
+    }
+    if (errors.length) throw new Error(errors.join(" | "));
+  });
+
+  await check("the page survives forced colours", async () => {
+    /* Windows High Contrast replaces the author's palette. Puppeteer has no
+       emulateMediaFeatures for it, so this goes through CDP directly. */
+    const view = await browser.newPage();
+    const cdp = await view.target().createCDPSession();
+    await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value: "active" }] });
+    await view.goto(origin, { waitUntil: "load" });
+
+    const state = await view.evaluate(() => {
+      const style = el => getComputedStyle(el);
+      const drop = style(document.getElementById("dropzone"));
+      const button = style(document.querySelector(".btn-primary"));
+      const body = style(document.body);
+      return {
+        forced: matchMedia("(forced-colors: active)").matches,
+        dropBorder: parseFloat(drop.borderTopWidth),
+        buttonBackground: button.backgroundColor,
+        pageBackground: body.backgroundColor
+      };
+    });
+
+    const problems = await a11y(view);
+    await view.close();
+
+    if (!state.forced) throw new Error("forced colours did not emulate");
+    if (!(state.dropBorder > 0)) throw new Error("the dropzone lost its border in forced colours");
+    if (state.buttonBackground === state.pageBackground) {
+      throw new Error("the primary button is indistinguishable from the page in forced colours");
+    }
+    if (problems.length) throw new Error(problems.length + " issue(s): " + problems.slice(0, 4).join(" | "));
   });
 
   await check("a file that is not an archive is refused in words", async () => {

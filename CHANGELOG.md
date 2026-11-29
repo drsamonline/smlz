@@ -11,6 +11,30 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.15.0 — 2026-11-29
+
+Accessibility, extended to the pages that are not the app, and to the readers who
+replace the palette.
+
+### Added
+
+- **The audit covers `pending.html` and `404.html`** — the ledger page is the one
+  people read, and a 404 is a page someone lands on. Both pass; a console error on
+  either now fails the suite.
+- **Forced-colours support.** Windows High Contrast and its equivalents replace
+  author colours with the reader's own. Anything whose shape came from a
+  background now has a border, and the primary button, the tabs and the progress
+  fills use `Highlight` / `HighlightText` so they stay buttons.
+- **A forced-colours check**, emulated through CDP because puppeteer has no
+  `emulateMediaFeatures` for it: the dropzone must keep a border, the primary
+  button must not match the page, and the contrast audit must still pass.
+
+### Fixed
+
+- The contrast audit skipped translucent backgrounds, so a half-transparent
+  button was compared with the page behind it and reported as white-on-white. It
+  now composites every layer. The page was right; the audit was wrong.
+
 ## 1.14.0 — 2026-11-29
 
 The page is checked for the readers who do not use a mouse.
