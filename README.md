@@ -135,6 +135,7 @@ app.js                the screen: state, rendering, downloads
 vendor/export-kit.js  the ZIP writer and CRC-32 from drsamonline/export-kit
 test-node.js          headless tests for the engine (node test-node.js)
 browser-test.js       end-to-end tests in headless Chrome (node browser-test.js)
+docs/STATUS.md       one screen: version, live URL, what is verified, what is blocked
 NOTICE                what came from where
 manifest.webmanifest  the install metadata
 sw.js                 the service worker: the shell, cached

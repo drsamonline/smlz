@@ -693,6 +693,42 @@ function reset(dir) {
     if (!/name notes\.txt/.test(report)) throw new Error("header detail: " + report);
   });
 
+  await check("shortcuts, paste and remembered choices work", async () => {
+    await settle(page);
+    await page.click("#compressMode");
+
+    /* Escape closes the preview and clears a message. */
+    await page.keyboard.press("Escape");
+
+    /* The format choice survives a reload. */
+    await page.select("#archiveFormat", "TAR.GZ");
+    await page.reload({ waitUntil: "load" });
+    const remembered = await page.$eval("#archiveFormat", el => el.value);
+    if (remembered !== "TAR.GZ") throw new Error("remembered format: " + remembered);
+    await page.select("#archiveFormat", "ZIP");
+
+    /* A pasted file lands in the selection. */
+    await page.evaluate(() => {
+      const transfer = new DataTransfer();
+      transfer.items.add(new File(["pasted\n"], "pasted.txt", { type: "text/plain" }));
+      document.dispatchEvent(new ClipboardEvent("paste", { clipboardData: transfer, bubbles: true, cancelable: true }));
+    });
+    await page.waitForFunction(() => {
+      const rows = [...document.querySelectorAll("#fileList .row .what b")];
+      return rows.some(row => row.textContent === "pasted.txt");
+    }, { timeout: 10000 });
+
+    /* "/" puts the cursor in the filter once there is an entry list. */
+    await page.click("#extractMode");
+    const input = await page.$("#fileInput");
+    await input.uploadFile(path.join(FILES, "roundtrip.zip"));
+    await page.waitForFunction(() => document.querySelectorAll("#fileList .row").length >= 2, { timeout: 15000 });
+    await page.keyboard.press("/");
+    const focused = await page.evaluate(() => document.activeElement && document.activeElement.id);
+    if (focused !== "filterText") throw new Error("focus went to: " + focused);
+    await page.keyboard.press("Escape");
+  });
+
   await check("a file that is not an archive is refused in words", async () => {
     await page.click("#compressMode");
     await page.click("#extractMode");

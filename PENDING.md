@@ -4,7 +4,7 @@
 |---|---|
 | Repository | https://github.com/drsamonline/smlz |
 | This page, rendered | https://drsamonline.github.io/smlz/pending.html |
-| Version | 1.12.0 |
+| Version | 1.13.0 |
 | Owner | Dr Sohil Momin — sohilmomin2000@gmail.com |
 | Updated | 2026-11-29 |
 | Rule | A row is only in **Shipped** with a command or a commit behind it. Everything else is a claim, and claims live in the other sections. |
@@ -101,6 +101,10 @@
 | S85 | DEFLATE can be written raw or zlib-wrapped, chosen in the page and named in the report | `test-node.js` "a raw DEFLATE stream reads"; `browser-test.js` "DEFLATE can be written raw" |
 | S86 | Interop widened: python's ZIP comment and TAR symlink read by us; our unicode entry read by python | `test-interop.js` 6 checks |
 | S87 | A ratio gate: `node tools/bench.js --check` fails when a row in FINDINGS moves by more than 3 points | `ratio.yml`, weekly and on any change to the engine |
+| S88 | Keyboard shortcuts (`Ctrl/Cmd+O`, `Enter`, `/`, `Esc`) and paste-a-file from the clipboard | `browser-test.js` "shortcuts, paste and remembered choices" |
+| S89 | The format, ZIP method and DEFLATE wrapper are remembered across visits | same check: the format survives a reload |
+| S90 | Progress says which file and how long it has been going, not just a percentage | `app.js` `progress()`; visible in every run |
+| S91 | `docs/STATUS.md` — one screen answering "where is this", checked against `VERSION` in CI | `python3 tools/check_status.py` → agrees |
 
 ## 2. Blocked on the owner
 
@@ -122,7 +126,6 @@
 | ID | Enhancement | Why it matters | Effort | Value | Gate |
 |---|---|---|---|---|---|
 | E01 | ZIP64 writing (current writer is 32-bit) | archives over 4 GiB or 65,535 entries cannot be produced | M | High | D05 |
-| E11 | Detect `.hzpkg` (heavenzip) by magic and name it | one more fleet format recognised instead of "unknown" | S | Med | none |
 | F01 | **E11 withdrawn.** `.hzpkg` has no magic of its own — read heavenzip's `src/orchestrator/detector.cpp`: it detects the *input* type, and `compress` writes the last tool's output plus a `.hzpipeline` sidecar. There is nothing for a browser to sniff, so the honest answer is that smlz cannot recognise one. | a wrong signature would be worse than no signature | — | — | — |
 | E15 | Zstandard / Brotli read+write via WASM | would break the zero-dependency rule | L | High | D01 |
 | E16 | 7z / RAR reading via WASM | same | XL | Med | D01 |
@@ -132,10 +135,6 @@
 
 | ID | Enhancement | Why it matters | Effort | Value | Gate |
 |---|---|---|---|---|---|
-| E29 | Keyboard shortcuts (open, run, clear, escape) | keyboard users | S | Med | none |
-| E30 | Remember the last format and method | theme is remembered, the choice is not | S | Low | none |
-| E31 | Paste files from the clipboard | screenshots into a ZIP | S | Low | none |
-| E32 | Per-file progress and a time estimate | one bar, no notion of which file | M | Med | none |
 
 ## 6. Enhancements — tests and CI
 
@@ -146,7 +145,6 @@
 
 | ID | Enhancement | Why it matters | Effort | Value | Gate |
 |---|---|---|---|---|---|
-| E52 | `docs/FINDINGS.md`: measured ratio and time for a corpus | the README quotes ziptastic's numbers, never smlz's | M | High | none |
 | E53 | kosh's `test_elf_is_the_running_interpreter` fails on macOS and Windows | pre-existing, red CI in a sibling | S | Med | D03 |
 | E54 | compfactory's README says "four repositories and this coordinator; there is no fifth" | smlz is now in its nav | S | Med | D02 |
 | E56 | A `smlz` CLI parity wrapper for kosh | would duplicate kosh; likely a no | S | Low | D04 |
@@ -209,3 +207,5 @@
 | 2026-11-29 | `node test-node.js` after this pass | 46 passed, 0 failed |
 | 2026-11-29 | `node test-interop.js` after this pass | 6 passed, 0 failed |
 | 2026-11-29 | `node tools/bench.js --check` | every row within 3 points of the committed table |
+| 2026-11-29 | `node browser-test.js` after this pass | 28 passed, 0 failed |
+| 2026-11-29 | `python3 tools/check_status.py` | the status page agrees with the repository |

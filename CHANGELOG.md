@@ -11,6 +11,23 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.13.0 — 2026-11-29
+
+Small conveniences, and a page that says where this is.
+
+### Added
+
+- **Keyboard shortcuts.** `Ctrl/Cmd+O` opens the picker, `Enter` runs the job,
+  `/` jumps to the filter, `Esc` closes the preview and clears the message.
+- **Paste a file.** A screenshot on the clipboard goes straight into the selection.
+- **The choices are remembered.** Format, ZIP method and DEFLATE wrapper now
+  survive a reload, as the theme and the language already did.
+- **Progress that says more.** Which file of how many, and how long the job has
+  been running, instead of a bare percentage.
+- **`docs/STATUS.md`** — one screen for "where is this": version, live URL, what
+  it reads and writes, what is verified and by which command, what is blocked.
+  `tools/check_status.py` fails the build when it drifts from `VERSION`.
+
 ## 1.12.0 — 2026-11-29
 
 Small things, and a gate on the number that sells the app.

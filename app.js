@@ -80,10 +80,17 @@
     $("message").hidden = true;
   }
 
+  var progressStarted = 0;
+
   function progress(percent, text) {
-    $("progressWrap").hidden = false;
+    var wrap = $("progressWrap");
+    if (wrap.hidden) progressStarted = Date.now();
+    wrap.hidden = false;
     if (percent != null) $("progressBar").style.width = Math.max(0, Math.min(100, percent)) + "%";
-    if (text != null) $("statusText").textContent = text;
+    if (text != null) {
+      var elapsed = progressStarted ? Math.round((Date.now() - progressStarted) / 1000) : 0;
+      $("statusText").textContent = text + (elapsed >= 2 ? " · " + elapsed + " s" : "");
+    }
   }
 
   function hideProgress() {
@@ -750,7 +757,7 @@
     var read = state.files.reduce(function (chain, file, index) {
       return chain.then(function () {
         checkpoint();
-        progress(8 + Math.round((index / state.files.length) * 40), "Reading " + file.name + "…");
+        progress(8 + Math.round((index / state.files.length) * 40), (index + 1) + " of " + state.files.length + " · reading " + file.name + "…");
         return bytesOf(file).then(function (bytes) {
           parts.push({ name: packName(file), data: bytes, source: file.name });
         });
@@ -926,7 +933,7 @@
         checkpoint();
         return bytesOf(file).then(function (bytes) {
           payload.push({ name: A.uniqueName(packName(file), names), data: bytes, date: new Date(file.lastModified || Date.now()) });
-          progress(5 + Math.round(((index + 1) / state.files.length) * 30), "Reading " + packName(file) + "…");
+          progress(5 + Math.round(((index + 1) / state.files.length) * 30), (index + 1) + " of " + state.files.length + " · " + packName(file));
         });
       });
     });
@@ -1033,7 +1040,7 @@
           prepared.push({ path: path, bytes: bytes });
           return A.sha256(bytes).then(function (digest) {
             manifest.push({ path: path, size: bytes.length, crc32: entry.crc != null ? entry.crc : A.crc32(bytes), sha256: digest });
-            progress(5 + Math.round(((index + 1) / chosen.length) * 70), "Unpacking " + path + "…");
+            progress(5 + Math.round(((index + 1) / chosen.length) * 70), (index + 1) + " of " + chosen.length + " · " + path);
           });
         });
       });
@@ -1225,14 +1232,38 @@
   $("extractMode").addEventListener("click", function () { setMode("extract"); });
   $("verifyMode").addEventListener("click", function () { setMode("verify"); });
 
+  /* The theme and the language are remembered; so should the format be. */
+  var PREF_KEY = "smlz-prefs";
+  function savePrefs() {
+    try {
+      localStorage.setItem(PREF_KEY, JSON.stringify({
+        format: $("archiveFormat").value,
+        zipMethod: $("zipMethod").value,
+        wrapper: $("deflateWrapper").value
+      }));
+    } catch (error) { /* private mode */ }
+  }
+  function loadPrefs() {
+    try {
+      var saved = JSON.parse(localStorage.getItem(PREF_KEY) || "{}");
+      if (saved.format) $("archiveFormat").value = saved.format;
+      if (saved.zipMethod) $("zipMethod").value = saved.zipMethod;
+      if (saved.wrapper) $("deflateWrapper").value = saved.wrapper;
+    } catch (error) { /* private mode, or an older shape */ }
+  }
+
   $("archiveFormat").addEventListener("change", function () {
     if (isSingleStream() && state.files.length > 1) {
       state.files = state.files.slice(0, 1);
       showMessage("GZIP and DEFLATE take one file at a time.");
     }
     $("stats").hidden = true;
+    savePrefs();
     draw();
   });
+
+  $("zipMethod").addEventListener("change", savePrefs);
+  $("deflateWrapper").addEventListener("change", savePrefs);
 
   $("addMore").addEventListener("click", function (event) {
     event.stopPropagation();
@@ -1353,6 +1384,50 @@
     run(unpack(state.selected.size > 1));
   });
 
+  /* ---------------------------------------------------------- shortcuts */
+
+  document.addEventListener("keydown", function (event) {
+    var typing = /^(INPUT|TEXTAREA|SELECT)$/.test((event.target.tagName || "").toUpperCase());
+    var meta = event.metaKey || event.ctrlKey;
+
+    if (meta && event.key.toLowerCase() === "o") {
+      event.preventDefault();
+      $("fileInput").click();
+      return;
+    }
+    if (typing) return;
+
+    if (event.key === "/" && !$("filters").hidden) {
+      event.preventDefault();
+      $("filterText").focus();
+      return;
+    }
+    if (event.key === "Escape") {
+      closePreview();
+      clearMessage();
+      return;
+    }
+    if (event.key === "Enter" && !state.busy && !$("mainBtn").disabled) {
+      event.preventDefault();
+      $("mainBtn").click();
+    }
+  });
+
+  /* A screenshot on the clipboard is a file: paste it into the selection. */
+  document.addEventListener("paste", function (event) {
+    var items = (event.clipboardData && event.clipboardData.items) || [];
+    var files = [];
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].kind === "file") {
+        var file = items[i].getAsFile();
+        if (file) files.push(file);
+      }
+    }
+    if (!files.length) return;
+    event.preventDefault();
+    addFiles(files, false);
+  });
+
   /* theme: follow the system unless a choice was made */
   var THEME_KEY = "smlz-theme";
   $("themeToggle").addEventListener("click", function () {
@@ -1390,6 +1465,7 @@
       I18N.setLang(langSelect.value);
     });
   }
+  loadPrefs();
   I18N.setLang(I18N.guess());
   if (langSelect) langSelect.value = I18N.lang();
   document.addEventListener("smlz:lang", function (event) {
