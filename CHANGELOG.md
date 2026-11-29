@@ -11,6 +11,19 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.13.3 — 2026-11-29
+
+The version in the repository and the version that was released, kept in step.
+
+### Added
+
+- **`tools/check_release.py`**, in CI with tags fetched. It compares `VERSION`
+  with the latest tag and fails when they disagree — a `VERSION` no tag points at
+  is a release nobody can fetch, and a tag that disagrees with `VERSION` is a
+  release whose notes describe something else.
+- It failed on its first run, which is the point: `VERSION` said 1.13.2 and the
+  last tag was `v1.13.0`. Both 1.13.1 and 1.13.2 had shipped without a tag.
+
 ## 1.13.2 — 2026-11-29
 
 One command to check everything.

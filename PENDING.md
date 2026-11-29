@@ -4,7 +4,7 @@
 |---|---|
 | Repository | https://github.com/drsamonline/smlz |
 | This page, rendered | https://drsamonline.github.io/smlz/pending.html |
-| Version | 1.13.2 |
+| Version | 1.13.3 |
 | Owner | Dr Sohil Momin — sohilmomin2000@gmail.com |
 | Updated | 2026-11-29 |
 | Rule | A row is only in **Shipped** with a command or a commit behind it. Everything else is a claim, and claims live in the other sections. |
@@ -113,6 +113,7 @@
 | S97 | The catalogue's description now matches the repository's, and `release: true` survived the profile's rewrite | `catalogue.json` → smlz entry |
 | S98 | `tools/check_budget.py`: no off-origin resource, the shell inside a 200 KB budget, and every file the page loads present in the service worker's cache | `python3 tools/check_budget.py` → 192,200 bytes (93%), 10 files; and it fails when a CDN tag or a missing cache entry is planted |
 | S99 | `tools/audit.sh` — every gate in one command, one verdict; `--fast` skips the browser and the bench | `bash tools/audit.sh` → 11 gates, 46 engine + 6 interop + 28 browser checks, all passing |
+| S100 | `tools/check_release.py`: `VERSION` must be the version that was tagged; CI fetches tags so it can tell | it failed on its first run — `VERSION 1.13.2` against tag `v1.13.0` — then passed after tagging `v1.13.3` |
 
 ## 2. Blocked on the owner
 
@@ -215,3 +216,4 @@
 | 2026-11-29 | `python3 tools/check_status.py` | the status page agrees with the repository |
 | 2026-11-29 | `python3 tools/check_budget.py` | 192,200 of 204,800 bytes; fails on a planted CDN tag and a planted missing cache entry |
 | 2026-11-29 | `bash tools/audit.sh` | 11 gates, 0 failed |
+| 2026-11-29 | `python3 tools/check_release.py` | failed first (1.13.2 vs v1.13.0), then passed on `v1.13.3` |

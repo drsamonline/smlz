@@ -1,15 +1,15 @@
 # STATUS — smlz, in one screen
 
-<!-- version: 1.13.2 -->
+<!-- version: 1.13.3 -->
 
 | Field | Value |
 |---|---|
 | Verify everything | `tools/audit.sh` — eleven gates, one verdict |
-| Version | 1.13.2 |
+| Version | 1.13.3 |
 | Live | https://drsamonline.github.io/smlz/ |
 | Ledger | [PENDING.md](../PENDING.md) · [as a page](../pending.html) |
 | Changes | [CHANGELOG.md](../CHANGELOG.md) |
-| Releases | [v1.13.1](https://github.com/drsamonline/smlz/releases) — tagged, with notes |
+| Releases | [v1.13.3](https://github.com/drsamonline/smlz/releases) — tagged, with notes; `tools/check_release.py` keeps VERSION and the tag in step |
 | Boundary | [PROJECT_OVERVIEW.md](../PROJECT_OVERVIEW.md) |
 | Licence | PolyForm Noncommercial 1.0.0 |
 | Host | GitHub Pages, branch `main`, folder `/` — nothing else |
