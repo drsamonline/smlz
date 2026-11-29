@@ -542,6 +542,9 @@
       }
 
       var name = decodeEntryName(nameBytes, flags);
+      if (!name) {
+        throw new Error("This ZIP has an entry with no name at all. The directory is damaged.");
+      }
       var aes = null;
       var aesExtra = readExtra(extra, 0x9901);
       if (aesExtra && aesExtra.length >= 7) {
@@ -647,6 +650,13 @@
     });
 
     return ready.then(function (data) {
+      /* The directory is the promise; the stream is the delivery. A mutation that
+         edits one and not the other gives a length nobody should trust, and a CRC
+         can be right about the wrong length, so this comes first. */
+      if (data.length !== entry.size) {
+        throw new Error(entry.name + " is " + data.length + " bytes, but the directory says " +
+          entry.size + ". The archive is damaged.");
+      }
       if (entry.crc && crc32(data) !== entry.crc) {
         throw new Error(entry.name + " failed its CRC check — the data is damaged.");
       }

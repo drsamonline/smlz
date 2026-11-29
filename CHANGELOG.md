@@ -11,6 +11,28 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.19.0 — 2026-11-29
+
+The readers, fed damaged archives.
+
+### Added
+
+- **`test-fuzz.js`** mutates six formats — ZIP deflate and store, TAR, TAR.GZ,
+  GZIP, DEFLATE — three ways: truncated at every 16-byte boundary, one flipped
+  bit at 120 positions, one zeroed word at 60. Each of the 1,423 mutants must do
+  one of exactly two things: refuse with an `Error` that has a message, or return
+  data it can stand behind. A hang fails. A crash without a message fails.
+- It is in `tools/audit.sh` and in CI, and takes twelve seconds.
+
+### Fixed
+
+- **An entry whose inflated length disagreed with the directory was returned
+  anyway.** A mutation that edits the size field and not the stream gave a
+  payload of 260 bytes labelled 2308 — and the CRC check passed, because a CRC can
+  be right about the wrong length. The length is compared before the CRC now.
+- **A ZIP entry with no name at all opened as a row with an empty name.** The
+  directory is damaged when that happens; it says so.
+
 ## 1.18.0 — 2026-11-29
 
 The writers, fuzzed rather than sampled.
