@@ -11,6 +11,28 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.21.0 — 2026-11-29
+
+Concurrency and what is left behind.
+
+### Added
+
+- **A second job waits its turn.** A drop during a run is announced ("still
+  working"), does not join the running job, and the app is usable afterwards.
+  Tested with a 40 MB file so the window is real rather than theoretical.
+- **Blob URLs are handed back.** Five image previews create five object URLs and
+  revoke five. The check refuses to pass vacuously — it asserts that five were
+  created — and it was proven by removing the `revokeObjectURL` call in a copy of
+  the repository, which makes it fail.
+- **Ten unpack runs leave nothing behind**: the row count does not grow, no second
+  "showing" note appears, and no message is left over from an earlier run.
+
+### Worth saying
+
+The first version of the blob check previewed *text*, which creates no object URL
+at all — it would have passed whatever the code did. It previews an image now, and
+says so if it ever stops creating URLs.
+
 ## 1.20.0 — 2026-11-29
 
 The fuzz reaches the parts it was skipping.

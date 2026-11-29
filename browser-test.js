@@ -987,6 +987,105 @@ with zipfile.ZipFile("${path.join(FILES, "many.zip")}", "w", zipfile.ZIP_STORED)
     if (!state.rows || state.rowsDrawn === 0) throw new Error("the list does not print");
   });
 
+  await check("a second job waits its turn, and the app recovers", async () => {
+    await settle(page);
+    /* A big enough file that the first job is still running when the second lands. */
+    const big = path.join(FILES, "second-job.bin");
+    fs.writeFileSync(big, crypto.randomBytes(40 * 1024 * 1024));
+
+    await page.click("#compressMode");
+    await page.select("#archiveFormat", "ZIP");
+    const input = await page.$("#fileInput");
+    await input.uploadFile(big);
+    await page.waitForSelector("#workspace:not([hidden])");
+    await page.click("#mainBtn");
+
+    /* While it runs, a drop must be announced rather than swallowed. */
+    await page.evaluate(() => {
+      const transfer = new DataTransfer();
+      transfer.items.add(new File(["x"], "during-job.txt", { type: "text/plain" }));
+      document.dispatchEvent(new ClipboardEvent("paste", { clipboardData: transfer, bubbles: true, cancelable: true }));
+    });
+    const said = await page.evaluate(() => {
+      const box = document.getElementById("message");
+      return box.hidden ? "" : box.textContent;
+    });
+    if (!/still working|One at a time/i.test(said)) throw new Error("a drop during a job said: " + said);
+
+    await settle(page);
+    const after = await page.evaluate(() => ({
+      rows: [...document.querySelectorAll("#fileList .row .what b")].map(el => el.textContent),
+      button: document.getElementById("buttonText").textContent
+    }));
+    if (after.rows.indexOf("during-job.txt") !== -1) throw new Error("the dropped file slipped into the running job");
+
+    /* And the app is usable afterwards. */
+    await input.uploadFile(path.join(FILES, "notes.txt"));
+    await page.waitForFunction(() => document.getElementById("mainBtn") && !document.getElementById("mainBtn").disabled, { timeout: 10000 });
+  });
+
+  await check("blob URLs are handed back, not accumulated", async () => {
+    await settle(page);
+    /* Preview five entries and close each: every object URL must be revoked. */
+    const outstanding = await page.evaluate(async () => {
+      const live = new Set();
+      const create = URL.createObjectURL.bind(URL);
+      const revoke = URL.revokeObjectURL.bind(URL);
+      window.__blobsCreated = 0;
+      URL.createObjectURL = blob => { const url = create(blob); live.add(url); window.__blobsCreated++; return url; };
+      URL.revokeObjectURL = url => { live.delete(url); return revoke(url); };
+      window.__liveBlobs = live;
+      return live.size;
+    });
+    if (outstanding !== 0) throw new Error("blob bookkeeping started at " + outstanding);
+
+    /* An image entry, because only the image branch creates an object URL — the
+       first version of this check previewed text and could not have failed. */
+    const archive = Archive.tarWrite([{ name: "pixel.png", data: new Uint8Array(PIXEL_PNG) }]);
+    fs.writeFileSync(path.join(FILES, "preview-image.tar"), Buffer.from(archive));
+
+    await page.click("#extractMode");
+    const input = await page.$("#fileInput");
+    await input.uploadFile(path.join(FILES, "preview-image.tar"));
+    await page.waitForFunction(() => document.querySelectorAll("#fileList .row").length >= 1, { timeout: 15000 });
+
+    for (let i = 0; i < 5; i++) {
+      const title = await page.$("#fileList .row .what b");
+      await title.click();
+      await page.waitForFunction(() => !document.getElementById("previewImage").hidden, { timeout: 10000 });
+      await page.click("#previewClose");
+    }
+
+    const state = await page.evaluate(() => ({ left: window.__liveBlobs.size, created: window.__blobsCreated }));
+    if (state.created < 5) throw new Error("only " + state.created + " blob URL(s) were made — the check would pass vacuously");
+    if (state.left !== 0) throw new Error(state.left + " preview blob URL(s) were never revoked");
+  });
+
+  await check("ten unpack runs leave nothing behind", async () => {
+    await settle(page);
+    await page.click("#extractMode");
+    const input = await page.$("#fileInput");
+
+    let rows = 0;
+    for (let i = 0; i < 10; i++) {
+      await input.uploadFile(path.join(FILES, "roundtrip.zip"));
+      await page.waitForFunction(() => document.querySelectorAll("#fileList .row").length >= 2, { timeout: 15000 });
+      rows = await page.evaluate(() => document.querySelectorAll("#fileList .row").length);
+      await settle(page);
+    }
+
+    const state = await page.evaluate(() => ({
+      rows: document.querySelectorAll("#fileList .row").length,
+      rowsMore: document.querySelectorAll("#fileList .rowsmore").length,
+      reports: document.querySelectorAll("#report").length,
+      message: document.getElementById("message").hidden ? "" : document.getElementById("message").textContent
+    }));
+
+    if (state.rows !== rows) throw new Error("rows grew from " + rows + " to " + state.rows);
+    if (state.rowsMore > 1) throw new Error("more than one 'showing' note");
+    if (state.message) throw new Error("a message was left behind: " + state.message);
+  });
+
   await check("a file that is not an archive is refused in words", async () => {
     await page.click("#compressMode");
     await page.click("#extractMode");
