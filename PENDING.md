@@ -4,7 +4,7 @@
 |---|---|
 | Repository | https://github.com/drsamonline/smlz |
 | This page, rendered | https://drsamonline.github.io/smlz/pending.html |
-| Version | 1.10.0 |
+| Version | 1.10.1 |
 | Owner | Dr Sohil Momin — sohilmomin2000@gmail.com |
 | Updated | 2026-11-29 |
 | Rule | A row is only in **Shipped** with a command or a commit behind it. Everything else is a claim, and claims live in the other sections. |
@@ -91,6 +91,8 @@
 | S75 | Pages enabled by the owner; the site builds from `main` / and answers at `/smlz/` | `GET /repos/drsamonline/smlz/pages` → `status: built`, commit `3b7f277`, `custom_404: true`, `https_enforced: true` |
 | S76 | Live badge in the README, and the `/smlz/` line retired from `tools/known-missing.txt` | the link checker no longer warns about this site |
 | S77 | `Smoke` workflow: after every push and every Pages build, the live URL is asked for all 13 files and three markers | `.github/workflows/smoke.yml` |
+| S78 | The smoke check is green against the live site: all 13 files answer 200 and the page is the app | run on `dd998e8`, "attempt 1: all 13 files answer 200" |
+| S79 | `pending.html` moved to the publishing root — the smoke check found it 404 at the documented URL | run `bb67366` failed on `/pending.html`; `dd998e8` passes |
 
 ## 2. Blocked on the owner
 
@@ -197,4 +199,4 @@
 | 2026-11-29 | `node tools/bench.js --write` | table refreshed after the engine changes |
 | 2026-11-29 | `node browser-test.js` after removing the button | 22 passed, 0 failed |
 | 2026-11-29 | `GET /repos/drsamonline/smlz/pages` | `built`, from `3b7f277`, custom 404, https enforced |
-| 2026-11-29 | `Smoke` workflow against the live URL | see the run on `main` — the site answers and serves all 13 files |
+| 2026-11-29 | `Smoke` workflow against the live URL | all 13 files 200; the page is the app (run on `dd998e8`) |

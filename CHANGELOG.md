@@ -23,6 +23,11 @@ The smoke check earned its place on its first run.
   README, the footer, the nav, the sitemap and the smoke check all already
   pointed. The generator, the link checker, the licence check and the workflow
   path filter moved with it.
+- The smoke check failed twice before it passed, and both failures were real.
+  First it caught the 404 above. Then it caught itself: Pages builds
+  asynchronously, so a file new in this commit is 404 for a minute, and the step
+  checked the files once. The whole set is retried now, and only the last attempt
+  names what is missing.
 
 ## 1.10.0 — 2026-11-29
 
