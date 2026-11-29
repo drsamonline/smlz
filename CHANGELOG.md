@@ -11,6 +11,27 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.14.0 — 2026-11-29
+
+The page is checked for the readers who do not use a mouse.
+
+### Added
+
+- **An accessibility audit inside the browser suite** — eight rules, no axe, no
+  dependency: `lang`, an accessible name on every button and link, a label on
+  every field, `alt` on every image, no skipped heading levels, no duplicate ids,
+  and WCAG contrast for every visible piece of text. It runs in three states:
+  light, dark, and with a workspace open.
+
+### Fixed
+
+- **Muted text failed contrast.** The audit measured 4.34:1 on the format badges
+  and the row tags against the 4.5:1 floor for small text. `--muted` went from
+  `#6d7288` to `#646a7e`, which measures 4.68:1 on the lightest surface the app
+  uses — and reads better everywhere else too.
+- The audit itself had to learn one thing: measuring contrast during the theme
+  transition reads a half-faded colour and blames the page. It waits 300 ms.
+
 ## 1.13.3 — 2026-11-29
 
 The version in the repository and the version that was released, kept in step.

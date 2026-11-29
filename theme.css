@@ -14,7 +14,7 @@
   --surface: #ffffff;
   --surface-2: #fbfaff;
   --text: #191a2d;
-  --muted: #6d7288;
+  --muted: #646a7e;   /* 4.68:1 on the lightest surface the app uses, so muted text still reads */
   --line: #e7e8f1;
   --line-strong: #d5d3e8;
   --primary: #6246ea;

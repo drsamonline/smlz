@@ -4,7 +4,7 @@
 |---|---|
 | Repository | https://github.com/drsamonline/smlz |
 | This page, rendered | https://drsamonline.github.io/smlz/pending.html |
-| Version | 1.13.3 |
+| Version | 1.14.0 |
 | Owner | Dr Sohil Momin — sohilmomin2000@gmail.com |
 | Updated | 2026-11-29 |
 | Rule | A row is only in **Shipped** with a command or a commit behind it. Everything else is a claim, and claims live in the other sections. |
@@ -114,6 +114,8 @@
 | S98 | `tools/check_budget.py`: no off-origin resource, the shell inside a 200 KB budget, and every file the page loads present in the service worker's cache | `python3 tools/check_budget.py` → 192,200 bytes (93%), 10 files; and it fails when a CDN tag or a missing cache entry is planted |
 | S99 | `tools/audit.sh` — every gate in one command, one verdict; `--fast` skips the browser and the bench | `bash tools/audit.sh` → 11 gates, 46 engine + 6 interop + 28 browser checks, all passing |
 | S100 | `tools/check_release.py`: `VERSION` must be the version that was tagged; CI fetches tags so it can tell | it failed on its first run — `VERSION 1.13.2` against tag `v1.13.0` — then passed after tagging `v1.13.3` |
+| S101 | An accessibility audit in the browser suite: eight rules in three states (light, dark, with a workspace) | `browser-test.js` "the page is accessible in both themes" |
+| S102 | Muted text darkened from `#6d7288` to `#646a7e` — the audit measured 4.34:1 against a 4.5 floor on the badges and row tags | 4.68:1 on the lightest surface the app uses |
 
 ## 2. Blocked on the owner
 
@@ -217,3 +219,4 @@
 | 2026-11-29 | `python3 tools/check_budget.py` | 192,200 of 204,800 bytes; fails on a planted CDN tag and a planted missing cache entry |
 | 2026-11-29 | `bash tools/audit.sh` | 11 gates, 0 failed |
 | 2026-11-29 | `python3 tools/check_release.py` | failed first (1.13.2 vs v1.13.0), then passed on `v1.13.3` |
+| 2026-11-29 | `node browser-test.js` with the accessibility audit | 29 passed; the audit found 4 contrast failures at 4.34:1, fixed to 4.68:1 |

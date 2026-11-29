@@ -169,6 +169,9 @@ node test-node.js        # 46 checks, no dependencies
 node browser-test.js     # 8 checks, needs puppeteer-core and a Chromium
 ```
 
+`browser-test.js` also audits accessibility: eight rules, in both themes and with
+a workspace open.
+
 `test-node.js` covers the parts that can silently corrupt a file: byte-for-byte
 round trips, a ZIP written by Python's `zipfile` (so the reader is not just
 agreeing with our own writer), truncated and damaged archives that must be

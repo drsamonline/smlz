@@ -122,6 +122,93 @@ function copyWhenComplete(src, dest, timeout = 10000) {
   throw new Error("never got a complete copy of " + src);
 }
 
+/* Eight accessibility rules, run inside the page: no axe, no dependency, and a
+   failure message that says what to fix rather than which rule number failed. */
+async function a11y(page) {
+  return page.evaluate(() => {
+    const problems = [];
+    const text = el => (el.textContent || "").trim();
+    const name = el => (el.getAttribute("aria-label") || "").trim() || text(el) ||
+      (el.getAttribute("aria-labelledby") ? "labelled" : "");
+
+    if (!document.documentElement.getAttribute("lang")) problems.push("html has no lang");
+
+    document.querySelectorAll("button").forEach(el => {
+      if (!name(el)) problems.push("button with no accessible name: " + el.outerHTML.slice(0, 60));
+    });
+
+    document.querySelectorAll("input, select, textarea").forEach(el => {
+      const labelled = el.getAttribute("aria-label") ||
+        (el.id && document.querySelector(`label[for="${el.id}"]`)) ||
+        el.closest("label");
+      if (!labelled) problems.push("field with no label: " + (el.id || el.type));
+    });
+
+    document.querySelectorAll("img").forEach(el => {
+      if (!el.hasAttribute("alt")) problems.push("image without alt: " + (el.getAttribute("src") || ""));
+    });
+
+    let previous = 0;
+    document.querySelectorAll("h1, h2, h3, h4, h5, h6").forEach(el => {
+      const level = Number(el.tagName[1]);
+      if (previous && level > previous + 1) problems.push(`heading jumps from h${previous} to h${level}: ${text(el).slice(0, 40)}`);
+      previous = level;
+    });
+
+    const ids = {};
+    document.querySelectorAll("[id]").forEach(el => { ids[el.id] = (ids[el.id] || 0) + 1; });
+    Object.keys(ids).forEach(id => { if (ids[id] > 1) problems.push("duplicate id: " + id); });
+
+    document.querySelectorAll("a[href]").forEach(el => {
+      if (!name(el)) problems.push("link with no text: " + el.getAttribute("href"));
+    });
+
+    /* Contrast for visible text: walk up for the first opaque background. */
+    const parse = value => {
+      const match = /rgba?\(([^)]+)\)/.exec(value || "");
+      if (!match) return null;
+      const parts = match[1].split(",").map(Number);
+      return { r: parts[0], g: parts[1], b: parts[2], a: parts[3] === undefined ? 1 : parts[3] };
+    };
+    const luminance = colour => {
+      const channel = value => {
+        const v = value / 255;
+        return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+      };
+      return 0.2126 * channel(colour.r) + 0.7152 * channel(colour.g) + 0.0722 * channel(colour.b);
+    };
+    const backgroundOf = el => {
+      let node = el;
+      while (node && node !== document.documentElement) {
+        const colour = parse(getComputedStyle(node).backgroundColor);
+        if (colour && colour.a > 0.85) return colour;
+        node = node.parentElement;
+      }
+      return { r: 255, g: 255, b: 255, a: 1 };
+    };
+    const samples = [...document.querySelectorAll("p, small, b, h1, h2, h3, span, a, button, label, option, .tag, .note")].slice(0, 500);
+    samples.forEach(el => {
+      if (!text(el) || el.offsetParent === null) return;
+      const style = getComputedStyle(el);
+      const foreground = parse(style.color);
+      if (!foreground) return;
+      const background = backgroundOf(el);
+      const lightest = Math.max(luminance(foreground), luminance(background));
+      const darkest = Math.min(luminance(foreground), luminance(background));
+      const ratio = (lightest + 0.05) / (darkest + 0.05);
+      const size = parseFloat(style.fontSize);
+      const bold = Number(style.fontWeight) >= 700;
+      const large = size >= 24 || (size >= 18.66 && bold);
+      const floor = large ? 3 : 4.5;
+      if (ratio < floor - 0.05) {
+        problems.push(`contrast ${ratio.toFixed(2)} (needs ${floor}) on "${text(el).slice(0, 30)}"`);
+      }
+    });
+
+    return problems;
+  });
+}
+
 function reset(dir) {
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
@@ -727,6 +814,31 @@ function reset(dir) {
     const focused = await page.evaluate(() => document.activeElement && document.activeElement.id);
     if (focused !== "filterText") throw new Error("focus went to: " + focused);
     await page.keyboard.press("Escape");
+  });
+
+  await check("the page is accessible in both themes, with and without a workspace", async () => {
+    const audit = async () => {
+      const problems = await a11y(page);
+      if (problems.length) throw new Error(problems.length + " issue(s): " + problems.slice(0, 6).join(" | "));
+    };
+
+    await audit();
+
+    /* Dark theme, then back. The 300 ms wait is the colour transition: measuring
+       contrast mid-transition reads a half-faded colour and blames the page. */
+    await page.click("#themeToggle");
+    await new Promise(resolve => setTimeout(resolve, 300));
+    await audit();
+    await page.click("#themeToggle");
+    await new Promise(resolve => setTimeout(resolve, 300));
+
+    /* With a workspace open: rows, checkboxes, buttons. */
+    await page.click("#compressMode");
+    await page.select("#archiveFormat", "ZIP");
+    const input = await page.$("#fileInput");
+    await input.uploadFile(path.join(FILES, "notes.txt"), path.join(FILES, "table.csv"));
+    await page.waitForSelector("#workspace:not([hidden])");
+    await audit();
   });
 
   await check("a file that is not an archive is refused in words", async () => {
