@@ -53,11 +53,7 @@ no install, no server, no upload and no network after the page loads.
 
 | ID | Item | Waiting on |
 |---|---|---|
-| B02 | Repository description | owner: Settings → Description |
-| B03 | Homepage | owner: Settings → Website |
-| B04 | Topics | owner: Settings |
-| B05 | Hub refresh | owner: Actions → *Refresh project hub* |
-| B06 | Catalogue description | follows B02, then B05 |
+| B05 | Hub refresh | owner: Actions → *Refresh project hub* (or the 03:37 UTC run) |
 | D01–D05 | Codec policy, ZIP64 home, kosh test, compfactory prose, CLI parity | owner: five decisions |
 | — | 13 enhancements | see the ledger |
 

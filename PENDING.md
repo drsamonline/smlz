@@ -107,16 +107,16 @@
 | S91 | `docs/STATUS.md` — one screen answering "where is this", checked against `VERSION` in CI | `python3 tools/check_status.py` → agrees |
 | S92 | A tagged release, `v1.13.0`, with notes taken from the changelog | https://github.com/drsamonline/smlz/releases/tag/v1.13.0 |
 | S93 | The catalogue says smlz has a release, and carries its description | catalogue commit `4ea895c` |
+| S94 | Repository description set by the owner: "Pack, compress and unpack files in the browser. No upload, no account, no CDN." | `GET /repos/drsamonline/smlz` → description |
+| S95 | Homepage set to the live site | same response: `homepage: https://drsamonline.github.io/smlz/` |
+| S96 | Topics set: `browser`, `chce`, `compression`, `packer`, `zip`, `ziptastic` | same response |
+| S97 | The catalogue's description now matches the repository's, and `release: true` survived the profile's rewrite | `catalogue.json` → smlz entry |
 
 ## 2. Blocked on the owner
 
 | ID | Item | Why it is blocked | Exact action |
 |---|---|---|---|
-| B02 | Repo description empty — the hub and profile print "No description yet." | `PATCH /repos/...` → 403 for the App | Settings → Description: `The CHCE browser front door — pack and unpack ZIP, TAR, TAR.GZ, GZIP and DEFLATE in a tab. No upload, no account, no CDN.` |
-| B03 | Homepage unset | same 403 | Settings → Website: `https://drsamonline.github.io/smlz/` |
-| B04 | Topics unset (siblings carry `chce`, `compression`, …) | same 403 | Settings → Topics: `chce`, `compression`, `zip`, `tar`, `gzip`, `offline-first`, `browser` |
 | B05 | Hub has not picked smlz up yet | last refresh 2026-11-28 12:14 UTC, before the catalogue commit; `workflow_dispatch` → 403 | Actions → *Refresh project hub* → Run workflow (or wait for 03:37 UTC) |
-| B06 | Catalogue description | **fixed in the catalogue itself** (commit `4ea895c`); it will revert to "No description yet." at the next hub refresh unless B02 is done | Settings → Description (B02) |
 
 ## 3. Left, queued (work I can do without you)
 
