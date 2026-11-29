@@ -11,6 +11,19 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.13.2 — 2026-11-29
+
+One command to check everything.
+
+### Added
+
+- **`tools/audit.sh`** runs every gate in order — engine, interop, badge, pending
+  page, status page, licence, links, budget, syntax, browser, ratio — prints one
+  verdict, and names what failed. `--fast` skips the browser suite and the bench
+  for a run that needs no Chromium.
+- Eleven gates, 46 engine checks, 6 interop checks, 28 browser checks: all green
+  in one pass, on demand, by anyone.
+
 ## 1.13.1 — 2026-11-29
 
 A gate on the two promises the page makes in its first line.

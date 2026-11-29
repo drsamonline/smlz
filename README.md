@@ -155,8 +155,17 @@ tools/fleet.txt           the CHCE members and where their pages live
 
 ## Tests
 
+One command runs every gate and prints one verdict:
+
 ```bash
-node test-node.js        # 20 checks, no dependencies
+tools/audit.sh           # everything, including the browser and the bench
+tools/audit.sh --fast    # skip the two slowest
+```
+
+Or one at a time:
+
+```bash
+node test-node.js        # 46 checks, no dependencies
 node browser-test.js     # 8 checks, needs puppeteer-core and a Chromium
 ```
 
