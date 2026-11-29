@@ -11,6 +11,19 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.10.1 — 2026-11-29
+
+The smoke check earned its place on its first run.
+
+### Fixed
+
+- `/pending.html` was 404 on the live site: the page was generated into `docs/`,
+  which is a folder of assets here, not the publishing root. Pages serves this
+  repository from `/`, so the page is now `pending.html` at the root — where the
+  README, the footer, the nav, the sitemap and the smoke check all already
+  pointed. The generator, the link checker, the licence check and the workflow
+  path filter moved with it.
+
 ## 1.10.0 — 2026-11-29
 
 Live.

@@ -46,7 +46,7 @@ def main() -> int:
             problems.append(message)
 
     # The page and the docs must not claim a licence the repository does not have.
-    for name in ("index.html", "README.md", "docs/pending.html"):
+    for name in ("index.html", "README.md", "pending.html"):
         path = ROOT / name
         if not path.exists():
             continue

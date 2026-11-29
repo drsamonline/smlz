@@ -12,7 +12,7 @@ on:
     paths:
       - "index.html"
       - "404.html"
-      - "docs/pending.html"
+      - "pending.html"
       - "tools/check_links.py"
 
 permissions:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turn PENDING.md into docs/pending.html — the page the README and the footer link to.
+"""Turn PENDING.md into pending.html — the page the README and the footer link to.
 
 One source, two surfaces. The ledger is written once in PENDING.md; this script
 renders it as a page in the family's shape. `--check` exits non-zero when the
@@ -8,7 +8,7 @@ of a reader finding one.
 
 Stdlib only, no dependencies, no network — the same rule as the app.
 
-    python3 tools/build_pending.py            # write docs/pending.html
+    python3 tools/build_pending.py            # write pending.html
     python3 tools/build_pending.py --check    # verify it is current
 """
 
@@ -21,7 +21,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "PENDING.md"
-TARGET = ROOT / "docs" / "pending.html"
+TARGET = ROOT / "pending.html"
 
 FLEET = [
     ("HCS", "https://drsamonline.github.io/HCS/", "the vendored source vault"),
@@ -206,9 +206,9 @@ def build() -> str:
 <body>
 <header>
   <div class="wrap">
-    <a class="brand" href="../index.html">smlz<b>.</b> <span style="color:var(--muted)">/ pending</span></a>
+    <a class="brand" href="./index.html">smlz<b>.</b> <span style="color:var(--muted)">/ pending</span></a>
     <nav aria-label="This page">
-      <a href="../index.html">the app</a>
+      <a href="./index.html">the app</a>
       <a href="https://github.com/drsamonline/smlz/blob/main/PENDING.md">PENDING.md</a>
       <a href="https://github.com/drsamonline/smlz">GitHub</a>
     </nav>
@@ -238,12 +238,12 @@ def main(argv: list[str]) -> int:
     page = build()
     if "--check" in argv:
         if not TARGET.exists():
-            print("docs/pending.html is missing — run python3 tools/build_pending.py", file=sys.stderr)
+            print("pending.html is missing — run python3 tools/build_pending.py", file=sys.stderr)
             return 1
         if TARGET.read_text(encoding="utf-8") != page:
-            print("docs/pending.html is stale — run python3 tools/build_pending.py", file=sys.stderr)
+            print("pending.html is stale — run python3 tools/build_pending.py", file=sys.stderr)
             return 1
-        print("docs/pending.html is current")
+        print("pending.html is current")
         return 0
     TARGET.parent.mkdir(parents=True, exist_ok=True)
     TARGET.write_text(page, encoding="utf-8")

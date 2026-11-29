@@ -20,7 +20,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PAGES = ["index.html", "404.html", "docs/pending.html"]
+PAGES = ["index.html", "404.html", "pending.html"]
 ATTR = re.compile(r'(?:href|src)\s*=\s*"([^"]+)"', re.IGNORECASE)
 TIMEOUT = 20
 KNOWN = ROOT / "tools" / "known-missing.txt"
