@@ -11,6 +11,18 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.16.1 — 2026-11-29
+
+The 404 page had no icon either, and the check could not see why.
+
+### Fixed
+
+- `404.html` declared no icon, so the browser asked for `/favicon.ico` and the
+  console-error check failed on it. The page has the icon now.
+- The check looked for `favicon.ico` in the console message's *text*, but Chrome
+  puts the URL in `message.location()`. It now looks in both, and prints the URL
+  with any other error so the next one names its resource.
+
 ## 1.16.0 — 2026-11-29
 
 An hour of driving the app into corners, and what came back.

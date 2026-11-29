@@ -4,7 +4,7 @@
 |---|---|
 | Repository | https://github.com/drsamonline/smlz |
 | This page, rendered | https://drsamonline.github.io/smlz/pending.html |
-| Version | 1.16.0 |
+| Version | 1.16.1 |
 | Owner | Dr Sohil Momin — sohilmomin2000@gmail.com |
 | Updated | 2026-11-29 |
 | Rule | A row is only in **Shipped** with a command or a commit behind it. Everything else is a claim, and claims live in the other sections. |
@@ -123,6 +123,7 @@
 | S107 | An empty file now says it is empty, instead of "not a format SMLZ can unpack" | `test-node.js` "an empty file is described as empty" |
 | S108 | The ziptastic hint only fires on a real CHCE refusal — it was firing on any sentence that mentioned CHCE, including the one for a plain text file | `test-node.js` "the ziptastic hint is only for a ziptastic file" |
 | S109 | A traversal check with an archive python wrote: `../../escape.txt` and `ok/../inside.txt` are listed as `escape.txt` and `ok/inside.txt` | `browser-test.js` "a real archive with traversal names" |
+| S110 | `404.html` has an icon, and the console check reads the failing URL from `message.location()` — it had been looking for it in the text, which is why CI caught the same class of fault twice | browser job failed on `2f5d6b6`; fixed in `1.16.1` |
 
 ## 2. Blocked on the owner
 

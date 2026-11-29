@@ -861,10 +861,11 @@ function reset(dir) {
       const raised = [];
       view.on("pageerror", error => raised.push(path + ": " + error.message));
       view.on("console", message => {
-        /* A browser asks for /favicon.ico whatever the page declares; a 404 for it
-           is not the page's fault, and CI is where that surfaced. */
-        if (message.type() !== "error" || /favicon\.ico/.test(message.text())) return;
-        raised.push(path + ": " + message.text());
+        /* A browser asks for /favicon.ico whatever the page declares, and the URL
+           is in location(), not in the text — which is how CI caught this twice. */
+        const url = (message.location() || {}).url || "";
+        if (message.type() !== "error" || /favicon\.ico/.test(url) || /favicon\.ico/.test(message.text())) return;
+        raised.push(path + ": " + message.text() + (url ? " (" + url + ")" : ""));
       });
       const response = await view.goto(origin + path, { waitUntil: "load" });
       if (!response || response.status() !== 200) throw new Error(path + " answered " + (response && response.status()));
