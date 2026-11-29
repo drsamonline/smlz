@@ -4,7 +4,7 @@
 |---|---|
 | Repository | https://github.com/drsamonline/smlz |
 | This page, rendered | https://drsamonline.github.io/smlz/pending.html |
-| Version | 1.13.0 |
+| Version | 1.13.1 |
 | Owner | Dr Sohil Momin — sohilmomin2000@gmail.com |
 | Updated | 2026-11-29 |
 | Rule | A row is only in **Shipped** with a command or a commit behind it. Everything else is a claim, and claims live in the other sections. |
@@ -111,6 +111,7 @@
 | S95 | Homepage set to the live site | same response: `homepage: https://drsamonline.github.io/smlz/` |
 | S96 | Topics set: `browser`, `chce`, `compression`, `packer`, `zip`, `ziptastic` | same response |
 | S97 | The catalogue's description now matches the repository's, and `release: true` survived the profile's rewrite | `catalogue.json` → smlz entry |
+| S98 | `tools/check_budget.py`: no off-origin resource, the shell inside a 200 KB budget, and every file the page loads present in the service worker's cache | `python3 tools/check_budget.py` → 192,200 bytes (93%), 10 files; and it fails when a CDN tag or a missing cache entry is planted |
 
 ## 2. Blocked on the owner
 
@@ -211,3 +212,4 @@
 | 2026-11-29 | `node tools/bench.js --check` | every row within 3 points of the committed table |
 | 2026-11-29 | `node browser-test.js` after this pass | 28 passed, 0 failed |
 | 2026-11-29 | `python3 tools/check_status.py` | the status page agrees with the repository |
+| 2026-11-29 | `python3 tools/check_budget.py` | 192,200 of 204,800 bytes; fails on a planted CDN tag and a planted missing cache entry |

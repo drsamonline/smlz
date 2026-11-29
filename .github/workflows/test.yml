@@ -51,6 +51,8 @@ jobs:
         run: python3 tools/check_licence.py
       - name: The status page agrees with the repository
         run: python3 tools/check_status.py
+      - name: The shell is local, inside its budget, and fully cached
+        run: python3 tools/check_budget.py
       - name: The pending page matches the ledger
         # A page that can drift from its source is a page that will.
         run: python3 tools/build_pending.py --check

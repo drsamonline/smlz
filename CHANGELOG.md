@@ -11,6 +11,20 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.13.1 — 2026-11-29
+
+A gate on the two promises the page makes in its first line.
+
+### Added
+
+- **`tools/check_budget.py`**, in CI on every push. It fails when a script,
+  stylesheet or icon comes from another origin; when the shell grows past 200 KB
+  (it is 192,200 today, 93% of the budget); and when a file the page loads is
+  missing from the service worker's cache — a cache that names a missing file
+  fails at install, in the dark.
+- Both failure modes were planted in a copy of the repository and the gate caught
+  them, so the check is known to work rather than assumed to.
+
 ## 1.13.0 — 2026-11-29
 
 Small conveniences, and a page that says where this is.
