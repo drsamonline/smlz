@@ -81,8 +81,10 @@ Three modes: **Compress**, **Unpack**, and **Verify** — drop a manifest and th
 files that came out with it, and every SHA-256 is recomputed and compared.
 
 In English, Hindi or Gujarati — the chrome is translated, the format reference is
-not. Rename and reorder files before packing; drop a folder and its paths are kept. The
-page installs as an app and opens with the network off, because the shell is
+not. Rename and reorder files before packing; drop a folder and its paths are kept.
+Preview an entry — text or image — before you unpack it, and on a browser with the
+File System Access API write the files straight into a folder instead of a ZIP.
+The page installs as an app and opens with the network off, because the shell is
 cached the first time it loads.
 
 Measured, not claimed: `docs/FINDINGS.md` holds the ratio and time this engine

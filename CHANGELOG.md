@@ -11,6 +11,30 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.11.0 — 2026-11-29
+
+Look before you unpack, and write straight to a folder.
+
+### Added
+
+- **Entry preview.** Click a name in the unpack list and the entry opens in place:
+  text in a scrollable block, images as images, anything else described as binary.
+  The password field is used when the entry is encrypted.
+- **Save to folder.** Where the browser has the File System Access API, the chosen
+  entries are written straight into a folder — folder structure kept, no ZIP, and
+  none of the 250 MB ceiling that comes from holding everything in memory. The
+  walk is a separate function, so a test drives it with a mock directory; the
+  native picker itself is the one line no headless browser can click, and the
+  ledger says so rather than implying a green tick.
+- **A CRC disagreement is flagged before anything is extracted.** When an entry's
+  local header and its directory record give different CRC-32 values, the row says
+  `crc` — cheap proof that one of them was edited, without inflating a byte.
+
+### Changed
+
+- The smoke check runs daily as well as on every push: a host can change without
+  a commit.
+
 ## 1.10.1 — 2026-11-29
 
 The smoke check earned its place on its first run.

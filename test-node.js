@@ -605,6 +605,23 @@ function textOf(bytes) {
     assert.ok(manifest.created);
   });
 
+  await test("a local header that disagrees with the directory is flagged", async () => {
+    const zip = Uint8Array.from(await Export.zipCompressed([{ name: "a.txt", data: bytesOf("hello\n") }]));
+    const clean = Archive.zipList(zip);
+    assert.strictEqual(clean[0].crcMismatch, false);
+    assert.strictEqual(clean[0].localCrc, clean[0].crc);
+
+    /* Change the CRC in the local header only: the bytes and the directory stay. */
+    const tampered = zip.slice();
+    tampered[clean[0].localOffset + 14] ^= 0xff;
+    const list = Archive.zipList(tampered);
+    assert.strictEqual(list[0].crcMismatch, true);
+    assert.strictEqual(list[0].crc, clean[0].crc);
+
+    const opened = await Archive.open(tampered);
+    assert.strictEqual(opened.entries[0].crcMismatch, true);
+  });
+
   await test("human sizes read the way people say them", () => {
     assert.strictEqual(Archive.human(512), "512 B");
     assert.strictEqual(Archive.human(1536), "1.5 KB");

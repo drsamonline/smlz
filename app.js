@@ -146,6 +146,7 @@
     $("folderInput").value = "";
     $("filterText").value = "";
     hideProgress();
+    closePreview();
     $("stats").hidden = true;
     $("report").hidden = true;
     clearMessage();
@@ -443,6 +444,24 @@
     var built = baseRow(entry.path, tagFor(entry.path));
     if (!isChosen) built.node.classList.add("muted");
 
+    /* The name opens a preview; the checkbox still chooses it for extraction. */
+    var title = built.what.querySelector("b");
+    title.setAttribute("role", "button");
+    title.setAttribute("tabindex", "0");
+    title.setAttribute("title", "Preview this entry");
+    title.addEventListener("click", function () { previewEntry(entry); });
+    title.addEventListener("keydown", function (event) {
+      if (event.key === "Enter" || event.key === " ") { event.preventDefault(); previewEntry(entry); }
+    });
+
+    if (entry.crcMismatch) {
+      var warn = document.createElement("span");
+      warn.className = "note bad";
+      warn.textContent = "crc";
+      warn.setAttribute("title", "The local header and the directory record different CRC-32 values for this entry");
+      built.node.append(warn);
+    }
+
     var pick = document.createElement("input");
     pick.type = "checkbox";
     pick.className = "pick";
@@ -549,6 +568,67 @@
     return entries.reduce(function (chain, entry) {
       return chain.then(function () { return walk(entry, ""); });
     }, Promise.resolve()).then(function () { return collected; });
+  }
+
+  /* -------------------------------------------------------------- preview */
+
+  var IMAGE_TYPES = {
+    png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif",
+    webp: "image/webp", avif: "image/avif", bmp: "image/bmp", svg: "image/svg+xml",
+    ico: "image/x-icon"
+  };
+  var previewUrl = null;
+
+  function looksBinary(bytes) {
+    var limit = Math.min(bytes.length, 4096), control = 0, i;
+    for (i = 0; i < limit; i++) {
+      var byte = bytes[i];
+      if (byte === 0) return true;
+      if (byte < 9 || (byte > 13 && byte < 32)) control++;
+    }
+    return limit > 0 && control / limit > 0.1;
+  }
+
+  function closePreview() {
+    $("preview").hidden = true;
+    $("previewText").hidden = true;
+    $("previewImage").hidden = true;
+    $("previewText").textContent = "";
+    if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = null; }
+  }
+
+  function previewEntry(entry) {
+    var panel = $("preview");
+    var text = $("previewText");
+    var image = $("previewImage");
+
+    panel.hidden = false;
+    $("previewName").textContent = entry.path;
+    $("previewMeta").textContent = fmt(entry.size) + (entry.encrypted ? " · encrypted" : "");
+    text.hidden = true;
+    image.hidden = true;
+    if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = null; }
+
+    entry.getBytes($("password").value || undefined).then(function (bytes) {
+      var extension = String(entry.path).split(".").pop().toLowerCase();
+      if (IMAGE_TYPES[extension] && bytes.length < 8 * 1024 * 1024) {
+        previewUrl = URL.createObjectURL(new Blob([bytes], { type: IMAGE_TYPES[extension] }));
+        image.src = previewUrl;
+        image.hidden = false;
+        return;
+      }
+      if (looksBinary(bytes)) {
+        text.textContent = "Not text — " + fmt(bytes.length) + " of binary data.";
+      } else {
+        var slice = bytes.subarray(0, 65536);
+        text.textContent = new TextDecoder().decode(slice) +
+          (bytes.length > slice.length ? "\n… " + fmt(bytes.length - slice.length) + " more" : "");
+      }
+      text.hidden = false;
+    }).catch(function (error) {
+      text.textContent = error.message || "That entry could not be read.";
+      text.hidden = false;
+    });
   }
 
   /* ------------------------------------------------------------ file intake */
@@ -707,6 +787,7 @@
                 path: A.safePath(prefix + entry.path),
                 size: entry.size,
                 crc: entry.crc,
+                crcMismatch: entry.crcMismatch,
                 method: entry.method,
                 mode: entry.mode,
                 encrypted: entry.encrypted,
@@ -1039,6 +1120,36 @@
     });
   }
 
+  /* ------------------------------------------------------- write to a folder */
+
+  /* Where the browser has the File System Access API, the files can be written
+     straight into a folder the reader chooses — no ZIP, no 250 MB ceiling. The
+     walk is a separate function so a test can hand it a mock directory. */
+  function writeEntriesToDirectory(rootHandle, entries) {
+    var written = 0;
+    return entries.reduce(function (chain, entry) {
+      return chain.then(function () {
+        checkpoint();
+        var parts = A.safePath(entry.path).split("/");
+        var name = parts.pop() || "file";
+        return parts.reduce(function (dirChain, part) {
+          return dirChain.then(function (dir) { return dir.getDirectoryHandle(part, { create: true }); });
+        }, Promise.resolve(rootHandle)).then(function (dir) {
+          return dir.getFileHandle(name, { create: true });
+        }).then(function (handle) {
+          return entry.getBytes($("password").value || undefined).then(function (bytes) {
+            return handle.createWritable().then(function (writable) {
+              return writable.write(bytes).then(function () { return writable.close(); }).then(function () {
+                written++;
+                progress(60 + Math.round((written / entries.length) * 35), "Writing " + entry.path + "…");
+              });
+            });
+          });
+        });
+      });
+    }, Promise.resolve()).then(function () { return written; });
+  }
+
   /* --------------------------------------------------------------- actions */
 
   function run(task) {
@@ -1150,6 +1261,42 @@
     draw();
   });
 
+  $("previewClose").addEventListener("click", closePreview);
+
+  var canPickFolder = typeof window.showDirectoryPicker === "function";
+  $("saveFolderBtn").hidden = !canPickFolder;
+  $("saveFolderBtn").addEventListener("click", function () {
+    if (state.busy || !state.opened) return;
+    var chosen = state.opened.entries.filter(function (entry) { return state.selected.has(entry.path); });
+    if (!chosen.length) { showMessage("Select at least one entry first."); return; }
+
+    window.showDirectoryPicker({ mode: "readwrite" }).then(function (directory) {
+      state.busy = true;
+      state.cancelled = false;
+      state.job++;
+      var job = state.job;
+      $("cancelBtn").hidden = false;
+      progress(5, "Writing " + chosen.length + (chosen.length === 1 ? " file…" : " files…"));
+      return writeEntriesToDirectory(directory, chosen).then(function (written) {
+        if (job !== state.job) return;
+        state.busy = false;
+        hideProgress();
+        draw();
+        showReport(t("What came out"), "Written straight into the folder you chose — no ZIP, and no memory ceiling.", [
+          ["folder", directory.name],
+          ["files", String(written)],
+          ["size", fmt(chosen.reduce(function (sum, entry) { return sum + (entry.size || 0); }, 0))]
+        ], null);
+      });
+    }).catch(function (error) {
+      state.busy = false;
+      hideProgress();
+      draw();
+      if (error && error.name === "AbortError") return;   /* the reader closed the picker */
+      showMessage(error.message || "Could not write to that folder.");
+    });
+  });
+
   $("cancelBtn").addEventListener("click", function () {
     state.cancelled = true;
     $("cancelBtn").hidden = true;
@@ -1215,7 +1362,11 @@
 
   /* Test hook: the folder walk needs a real drag to reach, which no headless
      browser can perform. browser-test.js drives it with a mock entry tree. */
-  window.smlzInternals = { collectDropped: collectDropped, packName: packName };
+  window.smlzInternals = {
+    collectDropped: collectDropped,
+    packName: packName,
+    writeEntriesToDirectory: writeEntriesToDirectory
+  };
 
   var LANG_KEY = "smlz-lang";
   var langSelect = $("langSelect");

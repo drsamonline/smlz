@@ -4,7 +4,7 @@
 |---|---|
 | Repository | https://github.com/drsamonline/smlz |
 | This page, rendered | https://drsamonline.github.io/smlz/pending.html |
-| Version | 1.10.1 |
+| Version | 1.11.0 |
 | Owner | Dr Sohil Momin — sohilmomin2000@gmail.com |
 | Updated | 2026-11-29 |
 | Rule | A row is only in **Shipped** with a command or a commit behind it. Everything else is a claim, and claims live in the other sections. |
@@ -93,6 +93,10 @@
 | S77 | `Smoke` workflow: after every push and every Pages build, the live URL is asked for all 13 files and three markers | `.github/workflows/smoke.yml` |
 | S78 | The smoke check is green against the live site: all 13 files answer 200 and the page is the app | run on `dd998e8`, "attempt 1: all 13 files answer 200" |
 | S79 | `pending.html` moved to the publishing root — the smoke check found it 404 at the documented URL | run `bb67366` failed on `/pending.html`; `dd998e8` passes |
+| S80 | An entry whose local header and directory record different CRC-32 values is flagged in the row | `test-node.js` "a local header that disagrees"; `browser-test.js` "flagged" |
+| S81 | Preview an entry before unpacking: text in place, images as images | `browser-test.js` "an entry can be previewed" |
+| S82 | Save to folder through the File System Access API — no ZIP, no 250 MB ceiling | `browser-test.js` "the folder writer writes paths" drives the walk with a mock directory. **Not verified: the native picker itself** — no headless browser can click it |
+| S83 | The smoke check also runs daily, not only on a push | `.github/workflows/smoke.yml` schedule |
 
 ## 2. Blocked on the owner
 
@@ -126,12 +130,10 @@
 
 | ID | Enhancement | Why it matters | Effort | Value | Gate |
 |---|---|---|---|---|---|
-| E27 | Streaming extraction past 250 MB via File System Access API | removes the memory ceiling | L | High | none |
 | E29 | Keyboard shortcuts (open, run, clear, escape) | keyboard users | S | Med | none |
 | E30 | Remember the last format and method | theme is remembered, the choice is not | S | Low | none |
 | E31 | Paste files from the clipboard | screenshots into a ZIP | S | Low | none |
 | E32 | Per-file progress and a time estimate | one bar, no notion of which file | M | Med | none |
-| E35 | Entry preview for text and images before download | inspecting without extracting | M | Low | none |
 
 ## 6. Enhancements — tests and CI
 
@@ -200,3 +202,5 @@
 | 2026-11-29 | `node browser-test.js` after removing the button | 22 passed, 0 failed |
 | 2026-11-29 | `GET /repos/drsamonline/smlz/pages` | `built`, from `3b7f277`, custom 404, https enforced |
 | 2026-11-29 | `Smoke` workflow against the live URL | all 13 files 200; the page is the app (run on `dd998e8`) |
+| 2026-11-29 | `node test-node.js` after this pass | 44 passed, 0 failed |
+| 2026-11-29 | `node browser-test.js` after this pass | 25 passed, 0 failed |

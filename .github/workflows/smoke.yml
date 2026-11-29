@@ -8,6 +8,8 @@ name: Smoke
 on:
   push:
     branches: [ main ]
+  schedule:
+    - cron: "23 6 * * *"      # daily, 06:23 UTC — a host can change without a push
   workflow_run:
     workflows: [ "pages build and deployment" ]
     types: [ completed ]

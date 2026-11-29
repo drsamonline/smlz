@@ -161,6 +161,18 @@
 
         <div id="fileList" class="rows"></div>
 
+        <section id="preview" class="preview" hidden aria-label="Entry preview">
+          <header>
+            <div>
+              <b id="previewName"></b>
+              <small id="previewMeta"></small>
+            </div>
+            <button id="previewClose" class="link-btn" type="button">Close</button>
+          </header>
+          <pre id="previewText" hidden></pre>
+          <img id="previewImage" alt="" hidden>
+        </section>
+
         <div class="actions">
           <div class="total">
             <div class="k" id="totalLabel">Total selected</div>
@@ -174,6 +186,7 @@
               <span id="buttonText">Compress &amp; download</span>
             </button>
             <button id="secondBtn" class="btn btn-ghost" type="button" hidden>Download as ZIP</button>
+            <button id="saveFolderBtn" class="btn btn-ghost" type="button" hidden>Save to folder…</button>
           </div>
         </div>
 

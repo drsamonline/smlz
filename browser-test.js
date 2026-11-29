@@ -15,7 +15,7 @@ const http = require("http");
 const crypto = require("crypto");
 const { execFileSync } = require("child_process");
 const Archive = require("./archive.js");
-const { AES256_ZIP } = require("./tests/fixtures.js");
+const { AES256_ZIP, PIXEL_PNG } = require("./tests/fixtures.js");
 
 const ROOT = __dirname;
 const DL = path.join(ROOT, "..", "downloads-test");
@@ -570,6 +570,96 @@ function reset(dir) {
     await page.waitForFunction(() => document.querySelectorAll("#fileList .row").length === 1, { timeout: 20000 });
     const name = await page.$eval("#fileList .row .what b", el => el.textContent);
     if (name !== "big.bin") throw new Error("entry: " + name);
+  });
+
+  await check("an entry can be previewed before it is unpacked", async () => {
+    const archive = Archive.tarWrite([
+      { name: "readme.txt", data: new TextEncoder().encode("preview me\nsecond line\n") },
+      { name: "pixel.png", data: new Uint8Array(PIXEL_PNG) }
+    ]);
+    fs.writeFileSync(path.join(FILES, "preview.tar"), Buffer.from(archive));
+
+    await page.click("#extractMode");
+    const input = await page.$("#fileInput");
+    await input.uploadFile(path.join(FILES, "preview.tar"));
+    await page.waitForFunction(() => document.querySelectorAll("#fileList .row").length === 2, { timeout: 15000 });
+
+    /* Entries sort by name, so pick the text one by its name rather than by order. */
+    const textRow = await page.evaluateHandle(() => {
+      const rows = [...document.querySelectorAll("#fileList .row")];
+      return rows.find(row => /readme\.txt/.test(row.textContent)).querySelector(".what b");
+    });
+    await textRow.asElement().click();
+    await page.waitForFunction(() => {
+      const pre = document.getElementById("previewText");
+      return !document.getElementById("preview").hidden && !pre.hidden && /preview me/.test(pre.textContent);
+    }, { timeout: 10000 });
+
+    /* The image entry shows an image, not its bytes. */
+    const imageRow = await page.evaluateHandle(() => {
+      const rows = [...document.querySelectorAll("#fileList .row")];
+      return rows.find(row => /pixel\.png/.test(row.textContent)).querySelector(".what b");
+    });
+    await imageRow.asElement().click();
+    await page.waitForFunction(() => {
+      const img = document.getElementById("previewImage");
+      return !img.hidden && img.src.startsWith("blob:");
+    }, { timeout: 10000 });
+
+    await page.click("#previewClose");
+    const closed = await page.$eval("#preview", el => el.hidden);
+    if (!closed) throw new Error("the preview did not close");
+  });
+
+  await check("an entry whose local header disagrees with the directory is flagged", async () => {
+    const zip = Uint8Array.from(await Archive.zipCompressed === undefined ? [] : []);
+    void zip;
+    const whole = readWhenComplete(path.join(FILES, "roundtrip.zip"));
+    const list = Archive.zipList(new Uint8Array(whole));
+    const tampered = Buffer.from(whole);
+    tampered[list[0].localOffset + 14] ^= 0xff;
+    fs.writeFileSync(path.join(FILES, "tampered-header.zip"), tampered);
+
+    await page.click("#extractMode");
+    const input = await page.$("#fileInput");
+    await input.uploadFile(path.join(FILES, "tampered-header.zip"));
+    await page.waitForFunction(() => {
+      const chips = [...document.querySelectorAll("#fileList .row .note")];
+      return chips.some(chip => chip.textContent === "crc");
+    }, { timeout: 15000 });
+  });
+
+  await check("the folder writer writes paths, not one flat pile", async () => {
+    /* The picker itself cannot be clicked by a machine, so the walk is driven with
+       a mock directory: same code, same writes, no native dialog. */
+    const written = await page.evaluate(async () => {
+      const files = {};
+      const handle = (path) => ({
+        kind: "file",
+        createWritable: async () => {
+          let buffer = new Uint8Array(0);
+          return {
+            write: async bytes => { buffer = bytes; },
+            close: async () => { files[path] = buffer.length; }
+          };
+        }
+      });
+      const dir = (prefix) => ({
+        kind: "directory",
+        name: prefix || "root",
+        getDirectoryHandle: async (name) => dir((prefix ? prefix + "/" : "") + name),
+        getFileHandle: async (name) => handle((prefix ? prefix + "/" : "") + name)
+      });
+      const entries = [
+        { path: "deep/nested/one.txt", size: 5, getBytes: async () => new TextEncoder().encode("one\n") },
+        { path: "two.txt", size: 5, getBytes: async () => new TextEncoder().encode("two\n") }
+      ];
+      const count = await window.smlzInternals.writeEntriesToDirectory(dir(""), entries);
+      return { count, files };
+    });
+    if (written.count !== 2) throw new Error("wrote " + written.count);
+    const paths = Object.keys(written.files).sort().join(",");
+    if (paths !== "deep/nested/one.txt,two.txt") throw new Error("paths: " + paths);
   });
 
   await check("a file that is not an archive is refused in words", async () => {

@@ -556,10 +556,21 @@
       if ((madeBy >> 8) === 3 && externalAttr) mode = (externalAttr >>> 16) & 0xffff;
       else if (externalAttr & 0x10) mode = 0o040755;
 
+      /* The local header repeats the CRC and the sizes. When the entry does not
+         use a data descriptor they must agree with the directory, and a
+         disagreement is cheap proof that something edited one of them. */
+      var localCrc = null, localMismatch = false;
+      if (!(flags & 0x0008) && localOffset + 30 <= b.length && u32(b, localOffset) === 0x04034b50) {
+        localCrc = u32(b, localOffset + 14);
+        if (localCrc !== crc) localMismatch = true;
+      }
+
       entries.push({
         name: name,
         dir: /\/$/.test(name) || (externalAttr & 0x10) !== 0,
         mode: mode,
+        localCrc: localCrc,
+        crcMismatch: localMismatch,
         method: method,
         flags: flags,
         dosTime: time,
@@ -967,6 +978,7 @@
             path: e.name,
             size: e.size,
             crc: e.crc,
+            crcMismatch: e.crcMismatch,
             mode: e.mode,
             method: e.method,
             encrypted: e.encrypted,
