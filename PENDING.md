@@ -4,7 +4,7 @@
 |---|---|
 | Repository | https://github.com/drsamonline/smlz |
 | This page, rendered | https://drsamonline.github.io/smlz/pending.html |
-| Version | 1.24.1 |
+| Version | 1.25.0 |
 | Owner | Dr Sohil Momin — sohilmomin2000@gmail.com |
 | Updated | 2026-11-29 |
 | Rule | A row is only in **Shipped** with a command or a commit behind it. Everything else is a claim, and claims live in the other sections. |
@@ -142,6 +142,8 @@
 | S125 | A deploy is proven end to end: ship a new page, a new script and a new cache name into a copy of the site, and a returning reader gets all three while the old cache is deleted | `browser-test.js` "a second version reaches a returning reader" — and it fails when the cache cleanup is removed in a copy |
 | S126 | `tools/check_ledger.py` — every Evidence cell resolved: commits must exist, files must exist, commands must name real scripts, quoted test names must appear in the test files | `python3 tools/check_ledger.py` → "every claim in the ledger resolves"; and it failed on two claims planted in a copy, one a commit and one a file, before they were reverted |
 | S127 | Two ledger rows pointed at commits that only the local clone could resolve — a rebase had rewritten them out of `main` — and CI found it on the checker's first run | S01 now names the root commit `31a8a6c`; S18 names the workflow and job instead of a run on a lost hash |
+| S128 | `tools/check_changelog.py` — every documented version is tagged, every tag has notes, sections are newest first, the top section is `VERSION` | `python3 tools/check_changelog.py` → 32 sections, 18 tags; fails on a planted section and a planted tag |
+| S129 | `v1.13.1` and `v1.13.2` were documented and never tagged — tagged after the fact at the commits that shipped them, with notes saying so | tags on `f2efb4c` and `b27360f`; releases marked not-latest |
 
 ## 2. Blocked on the owner
 

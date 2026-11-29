@@ -11,6 +11,31 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.25.0 — 2026-11-29
+
+The changelog, audited the same way as the ledger.
+
+### Added
+
+- **`tools/check_changelog.py`**: every documented version must have a tag, every
+  tag must have notes, the sections must be newest first, and the top section must
+  be `VERSION`. In CI and in `tools/audit.sh`.
+- Versions before 1.13.0 shipped without tags. That is a fact about this
+  repository, so the checker states it once as a note and requires tags only from
+  1.13.0 on — an exception written down, not an exception hidden.
+
+### Fixed
+
+- **1.13.1 and 1.13.2 were documented and never tagged.** Both were tagged after
+  the fact at the commits that shipped them, with notes that say so and releases
+  marked not-latest. The history and the notes agree now.
+
+### Found in the checker itself
+
+`## 1.0.0-fleet` was being read as a second `1.0.0` section: the pattern matched a
+version followed by a hyphen. It now requires whitespace or end of line after the
+version.
+
 ## 1.24.1 — 2026-11-29
 
 The new checker found the ledger lying, on its first run in CI.
