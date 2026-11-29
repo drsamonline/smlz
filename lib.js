@@ -42,7 +42,10 @@
     [/password-protected|did not open/i, "Enter the password in the Password field, then try again."],
     [/CRC check|damaged|could not be inflated/i, "The archive is damaged. Ask for it again rather than trusting this copy."],
     [/truncated|shorter than|past the end/i, "The download is incomplete. Get the whole file, or all of its volumes, and try again."],
-    [/ziptastic|CHCE/i, "ziptastic decodes .dr streams; heavenzip runs a whole pipeline."],
+    /* Only a real CHCE refusal earns this hint: the sentence for an unknown
+       format mentions CHCE too, and telling a plain text file about ziptastic
+       is worse than saying nothing. */
+    [/ziptastic \.dr|CHCE stream|CHCE \(ziptastic\)/i, "ziptastic decodes .dr streams; heavenzip runs a whole pipeline."],
     [/7-Zip|RAR|Zstandard|bzip2|XZ|method \d+|LZMA|PPMd/i, "kosh or 7-Zip opens this format."],
     [/safety limit/i, "Split the work: unpack or pack fewer files at a time."],
     [/not a format|no ZIP|no gzip|not a TAR|No .* signature/i, "Check that the file really is the archive you meant to choose."],

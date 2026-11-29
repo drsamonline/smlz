@@ -911,6 +911,27 @@ function reset(dir) {
     if (problems.length) throw new Error(problems.length + " issue(s): " + problems.slice(0, 4).join(" | "));
   });
 
+  await check("a real archive with traversal names is listed without them", async () => {
+    /* python writes the archive, so the names are not ones our own writer would
+       produce. The rows must show the sanitised path, not the one in the file. */
+    const dir = path.join(FILES, "traversal");
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.mkdirSync(dir, { recursive: true });
+    execFileSync("python3", ["-c", `
+import zipfile
+with zipfile.ZipFile("${dir}/traversal.zip", "w") as z:
+    z.writestr("../../escape.txt", "escaped?\\n")
+    z.writestr("ok/../inside.txt", "inside\\n")
+`]);
+
+    await page.click("#extractMode");
+    const input = await page.$("#fileInput");
+    await input.uploadFile(path.join(dir, "traversal.zip"));
+    await page.waitForFunction(() => document.querySelectorAll("#fileList .row").length === 2, { timeout: 15000 });
+    const rows = await page.$$eval("#fileList .row .what b", els => els.map(el => el.textContent).sort());
+    if (rows.join(",") !== "escape.txt,ok/inside.txt") throw new Error("rows: " + rows.join(","));
+  });
+
   await check("a file that is not an archive is refused in words", async () => {
     await page.click("#compressMode");
     await page.click("#extractMode");

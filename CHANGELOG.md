@@ -11,6 +11,31 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.16.0 — 2026-11-29
+
+An hour of driving the app into corners, and what came back.
+
+### Fixed
+
+- **An empty file was described as "not a format SMLZ can unpack".** It is empty;
+  the message now says so.
+- **The ziptastic hint fired on any sentence mentioning CHCE** — including the one
+  for a plain text file, which was told to go and find ziptastic. The rule now
+  matches a real CHCE refusal only.
+
+### Added
+
+- **A traversal check with an archive python wrote**: `../../escape.txt` and
+  `ok/../inside.txt` are listed as `escape.txt` and `ok/inside.txt`. Our own
+  writer never produces those names, so the fixture has to come from elsewhere.
+
+### Confirmed by the same pass
+
+A 0-byte file compresses and unpacks cleanly; the estimate says "about 0 B — no
+gain expected" rather than dividing by zero; pasting text (rather than a file)
+does nothing; a 200-character entry name is listed and truncated only by CSS; a
+verify with no manifest says so in a sentence.
+
 ## 1.15.1 — 2026-11-29
 
 The pending page had no icon, and CI noticed before a reader did.

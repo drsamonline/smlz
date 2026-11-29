@@ -644,6 +644,20 @@ function textOf(bytes) {
     }
   });
 
+  await test("an empty file is described as empty, not as a format nobody knows", async () => {
+    await assert.rejects(Archive.open(new Uint8Array(0)), /empty — there is nothing in it to unpack/);
+    const kind = Archive.detect(new Uint8Array(0));
+    assert.strictEqual(kind.format, "empty");
+    assert.ok(kind.reason);
+  });
+
+  await test("the ziptastic hint is only for a ziptastic file", () => {
+    const unknown = Archive.detect(bytesOf("plain text, no signature at all"));
+    assert.match(LIB.nextStep(unknown.reason), /really is the archive/);
+    assert.strictEqual(LIB.nextStep("This is a ziptastic .dr stream. Its codecs live elsewhere."),
+      "ziptastic decodes .dr streams; heavenzip runs a whole pipeline.");
+  });
+
   await test("human sizes read the way people say them", () => {
     assert.strictEqual(Archive.human(512), "512 B");
     assert.strictEqual(Archive.human(1536), "1.5 KB");

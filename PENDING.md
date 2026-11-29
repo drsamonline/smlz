@@ -4,7 +4,7 @@
 |---|---|
 | Repository | https://github.com/drsamonline/smlz |
 | This page, rendered | https://drsamonline.github.io/smlz/pending.html |
-| Version | 1.15.1 |
+| Version | 1.16.0 |
 | Owner | Dr Sohil Momin — sohilmomin2000@gmail.com |
 | Updated | 2026-11-29 |
 | Rule | A row is only in **Shipped** with a command or a commit behind it. Everything else is a claim, and claims live in the other sections. |
@@ -120,6 +120,9 @@
 | S104 | Forced-colours support: borders where a background carried the shape, system colours on the primary button and the progress fills | `browser-test.js` "the page survives forced colours", emulated through CDP |
 | S105 | The audit composites translucent backgrounds instead of skipping them — it had read a half-transparent button as the page behind it | found by S104: contrast 1.00 on "Compress"; fixed in the audit, not the page |
 | S106 | The pending page has an icon, and the console check ignores a `favicon.ico` 404 — CI caught both before a reader did | the browser job failed on `65a2ba4`; fixed in `1.15.1` |
+| S107 | An empty file now says it is empty, instead of "not a format SMLZ can unpack" | `test-node.js` "an empty file is described as empty" |
+| S108 | The ziptastic hint only fires on a real CHCE refusal — it was firing on any sentence that mentioned CHCE, including the one for a plain text file | `test-node.js` "the ziptastic hint is only for a ziptastic file" |
+| S109 | A traversal check with an archive python wrote: `../../escape.txt` and `ok/../inside.txt` are listed as `escape.txt` and `ok/inside.txt` | `browser-test.js` "a real archive with traversal names" |
 
 ## 2. Blocked on the owner
 
@@ -225,3 +228,4 @@
 | 2026-11-29 | `python3 tools/check_release.py` | failed first (1.13.2 vs v1.13.0), then passed on `v1.13.3` |
 | 2026-11-29 | `node browser-test.js` with the accessibility audit | 29 passed; the audit found 4 contrast failures at 4.34:1, fixed to 4.68:1 |
 | 2026-11-29 | `node browser-test.js` with five a11y states and forced colours | 31 passed |
+| 2026-11-29 | exploratory pass: 13 awkward scenarios driven by hand | two real defects found and fixed (S107, S108); eight behaviours confirmed correct |

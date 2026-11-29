@@ -128,7 +128,10 @@
   /* The container is named by its bytes. The extension is a hint, never proof. */
   function detect(bytes) {
     var b = toBytes(bytes);
-    if (!b.length) return { format: "empty", label: "Empty file", decodable: false };
+    if (!b.length) {
+    return { format: "empty", label: "Empty file", decodable: false,
+             reason: "That file is empty — there is nothing in it to unpack." };
+  }
 
     if (startsWith(b, [0x50, 0x4b, 0x03, 0x04]) || startsWith(b, [0x50, 0x4b, 0x05, 0x06]) ||
         startsWith(b, [0x50, 0x4b, 0x07, 0x08])) {
@@ -1046,7 +1049,7 @@
       });
     }
 
-    if (kind.format === "empty") return Promise.reject(new Error("That file is empty."));
+    if (kind.format === "empty") return Promise.reject(new Error(kind.reason || "That file is empty."));
 
     /* Last resort: a bare DEFLATE stream has no header to sniff. Try it zlib-wrapped
        first, then raw — the two differ only in a two-byte wrapper. */
