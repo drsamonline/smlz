@@ -4,7 +4,7 @@
 |---|---|
 | Repository | https://github.com/drsamonline/smlz |
 | This page, rendered | https://drsamonline.github.io/smlz/pending.html |
-| Version | 1.15.0 |
+| Version | 1.15.1 |
 | Owner | Dr Sohil Momin — sohilmomin2000@gmail.com |
 | Updated | 2026-11-29 |
 | Rule | A row is only in **Shipped** with a command or a commit behind it. Everything else is a claim, and claims live in the other sections. |
@@ -119,6 +119,7 @@
 | S103 | The accessibility audit also covers `pending.html` and `404.html`, and fails on a console error there | `browser-test.js` "the other pages are accessible too" |
 | S104 | Forced-colours support: borders where a background carried the shape, system colours on the primary button and the progress fills | `browser-test.js` "the page survives forced colours", emulated through CDP |
 | S105 | The audit composites translucent backgrounds instead of skipping them — it had read a half-transparent button as the page behind it | found by S104: contrast 1.00 on "Compress"; fixed in the audit, not the page |
+| S106 | The pending page has an icon, and the console check ignores a `favicon.ico` 404 — CI caught both before a reader did | the browser job failed on `65a2ba4`; fixed in `1.15.1` |
 
 ## 2. Blocked on the owner
 

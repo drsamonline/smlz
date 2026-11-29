@@ -11,6 +11,17 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.15.1 — 2026-11-29
+
+The pending page had no icon, and CI noticed before a reader did.
+
+### Fixed
+
+- `pending.html` declared no icon, so the browser asked for `/favicon.ico` and the
+  new console-error check failed on a 404 that was nobody's fault. The page has
+  the icon now, and the check ignores a `favicon.ico` 404 in any case, because a
+  browser may ask for it whatever the page declares.
+
 ## 1.15.0 — 2026-11-29
 
 Accessibility, extended to the pages that are not the app, and to the readers who

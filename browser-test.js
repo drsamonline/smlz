@@ -860,7 +860,12 @@ function reset(dir) {
       const view = await browser.newPage();
       const raised = [];
       view.on("pageerror", error => raised.push(path + ": " + error.message));
-      view.on("console", message => { if (message.type() === "error") raised.push(path + ": " + message.text()); });
+      view.on("console", message => {
+        /* A browser asks for /favicon.ico whatever the page declares; a 404 for it
+           is not the page's fault, and CI is where that surfaced. */
+        if (message.type() !== "error" || /favicon\.ico/.test(message.text())) return;
+        raised.push(path + ": " + message.text());
+      });
       const response = await view.goto(origin + path, { waitUntil: "load" });
       if (!response || response.status() !== 200) throw new Error(path + " answered " + (response && response.status()));
 

@@ -183,6 +183,7 @@ def build() -> str:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <meta name="description" content="The smlz ledger: what shipped, what is blocked, what is left, and every enhancement proposed for the browser front door of the CHCE fleet.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Pending — smlz">
