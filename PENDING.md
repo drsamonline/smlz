@@ -4,7 +4,7 @@
 |---|---|
 | Repository | https://github.com/drsamonline/smlz |
 | This page, rendered | https://drsamonline.github.io/smlz/pending.html |
-| Version | 1.19.0 |
+| Version | 1.20.0 |
 | Owner | Dr Sohil Momin — sohilmomin2000@gmail.com |
 | Updated | 2026-11-29 |
 | Rule | A row is only in **Shipped** with a command or a commit behind it. Everything else is a claim, and claims live in the other sections. |
@@ -131,6 +131,7 @@
 | S115 | The TAR writer refuses an absolute path, a drive letter or a `..` segment instead of writing it | `test-roundtrip.js` "the writer refuses a path it should not write" |
 | S116 | `test-fuzz.js` — 1,423 mutants of six formats (truncated at every 16-byte boundary, one flipped bit, one zeroed word): each must refuse in words or return data it can stand behind | 0 problems after the two fixes below |
 | S117 | Two reader defects the fuzz found: an entry whose inflated length disagrees with the directory was returned anyway, and a ZIP entry with no name opened as an empty-named row | both refuse in words now; `test-fuzz.js` re-run clean |
+| S118 | The fuzz reaches the encrypted paths and verify mode: 340 mutations of the AES-256 and ZipCrypto fixtures judged *with* the password, and 10 damaged manifests | 1,773 mutants, 0 problems; a flipped salt, verifier or payload byte each refuses with its own message |
 
 ## 2. Blocked on the owner
 
@@ -239,4 +240,4 @@
 | 2026-11-29 | exploratory pass: 13 awkward scenarios driven by hand | two real defects found and fixed (S107, S108); eight behaviours confirmed correct |
 | 2026-11-29 | `node browser-test.js` with the large-archive and print checks | 34 passed |
 | 2026-11-29 | `node test-roundtrip.js` | 13 properties, 0 failed |
-| 2026-11-29 | `node test-fuzz.js` | 1,423 mutants, 0 problems (after S117) |
+| 2026-11-29 | `node test-fuzz.js` | 1,773 mutants (including 340 encrypted, with the password), 0 problems |

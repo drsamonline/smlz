@@ -11,6 +11,26 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.20.0 — 2026-11-29
+
+The fuzz reaches the parts it was skipping.
+
+### Added
+
+- **Encrypted archives are fuzzed with the password supplied.** Without it every
+  mutant would be refused at the first gate and the AES and ZipCrypto code would
+  never run. 340 mutations of the AES-256 and ZipCrypto fixtures now exercise the
+  password verifier, the HMAC and the decrypted payload — and a flipped salt, a
+  flipped verifier byte and a flipped payload byte each refuse with their own
+  message rather than a generic one.
+- **Verify mode is fuzzed too.** Ten damaged manifests — not JSON, wrong tool, no
+  entries, entries not a list, a null path, a 5,000-character path, an empty
+  string, an array — must each be refused in words or produce a real verdict.
+
+### Total
+
+1,773 mutants judged, 0 problems.
+
 ## 1.19.0 — 2026-11-29
 
 The readers, fed damaged archives.

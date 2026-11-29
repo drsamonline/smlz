@@ -37,7 +37,7 @@ function withTimeout(promise, ms, label) {
 }
 
 /* One mutant, one verdict: settle, and be a proper refusal or real data. */
-async function judge(bytes, label) {
+async function judge(bytes, label, password) {
   checked++;
   let opened;
   try {
@@ -56,7 +56,7 @@ async function judge(bytes, label) {
   /* It opened. Every entry it claims to have must be readable, or refuse cleanly. */
   for (const entry of opened.entries) {
     try {
-      const data = await withTimeout(entry.getBytes(), 4000, label + " :: " + entry.path);
+      const data = await withTimeout(entry.getBytes(password), 4000, label + " :: " + entry.path);
       if (!(data instanceof Uint8Array)) problems.push(label + ": " + entry.path + " returned " + typeof data);
       if (data.length !== entry.size) {
         problems.push(label + ": " + entry.path + " is " + data.length + " bytes, the directory says " + entry.size);
@@ -114,6 +114,50 @@ async function main() {
 
     console.log(`  ${format}: ${bytes.length} bytes, ${checked} mutants judged so far`);
   }
+
+  /* Encrypted archives, judged *with* the password: without it every mutant would
+     be refused at the first gate and the AES and ZipCrypto code would never run. */
+  const { AES256_ZIP, ZIPC_ZIP } = require("./tests/fixtures.js");
+  for (const [label, bytes] of [["aes-256", new Uint8Array(AES256_ZIP)], ["zipcrypto", new Uint8Array(ZIPC_ZIP)]]) {
+    for (let i = 0; i < 150; i++) {
+      const at = random() % bytes.length;
+      const mutant = bytes.slice();
+      mutant[at] ^= 1 << (random() % 8);
+      await judge(mutant, `${label} flipped byte at ${at}`, "correct horse");
+    }
+    for (let at = 0; at < bytes.length; at += 16) {
+      await judge(bytes.slice(0, at), `${label} truncated to ${at}`, "correct horse");
+    }
+    console.log(`  ${label}: ${bytes.length} bytes, ${checked} mutants judged so far`);
+  }
+
+  /* Verify mode: a manifest is JSON from outside, so it is damaged the same way. */
+  const manifestEntries = [{ path: "a.txt", size: 13, crc32: 1, sha256: "ab" }];
+  const manifest = { tool: "smlz", version: "1.0.0", created: "2026-11-29T00:00:00Z", source: ["x.zip"], format: "zip", entries: manifestEntries };
+  const shapes = [
+    ["not json", "{oops"],
+    ["no tool", JSON.stringify({ entries: manifestEntries })],
+    ["wrong tool", JSON.stringify({ tool: "other", entries: files })],
+    ["no entries", JSON.stringify({ tool: "smlz" })],
+    ["entries not a list", JSON.stringify({ tool: "smlz", entries: "nope" })],
+    ["entry without a path", JSON.stringify({ tool: "smlz", entries: [{ size: 1 }] })],
+    ["entry with a null path", JSON.stringify({ tool: "smlz", entries: [{ path: null }] })],
+    ["very long path", JSON.stringify({ tool: "smlz", entries: [{ path: "x".repeat(5000) }] })],
+    ["empty string", ""],
+    ["array not object", "[]"]
+  ];
+  for (const [label, text] of shapes) {
+    checked++;
+    try {
+      const parsed = Archive.parseManifest(text);
+      const result = await withTimeout(Archive.verifyManifest(parsed, []), 4000, "manifest " + label);
+      if (!result || typeof result.ok !== "boolean") problems.push("manifest " + label + ": verify returned " + JSON.stringify(result));
+    } catch (error) {
+      if (/HUNG/.test(error.message)) problems.push("manifest " + label + ": " + error.message);
+      else if (!(error instanceof Error) || !error.message) problems.push("manifest " + label + ": refused without a message");
+    }
+  }
+  console.log(`  manifests: ${shapes.length} shapes judged`);
 
   console.log(`\n${checked} mutants judged, ${problems.length} problem(s)`);
   problems.slice(0, 12).forEach(problem => console.log("  FAIL " + problem));
