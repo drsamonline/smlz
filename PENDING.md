@@ -4,7 +4,7 @@
 |---|---|
 | Repository | https://github.com/drsamonline/smlz |
 | This page, rendered | https://drsamonline.github.io/smlz/pending.html |
-| Version | 1.22.0 |
+| Version | 1.23.0 |
 | Owner | Dr Sohil Momin — sohilmomin2000@gmail.com |
 | Updated | 2026-11-29 |
 | Rule | A row is only in **Shipped** with a command or a commit behind it. Everything else is a claim, and claims live in the other sections. |
@@ -138,6 +138,7 @@
 | S122 | `tools/perf.js` — cold start, cold start at a quarter speed, and opening 5,000 entries, printed as a table with ceilings | 1,135 / 3,508 / 714 ms measured against 8,000 / 25,000 / 15,000 ms ceilings |
 | S123 | A structural bound beside the row cap: the list may not build more than 6,000 nodes for 5,000 entries | `browser-test.js` large-archive check |
 | S124 | A `Performance` workflow: weekly, and on any change to the page or the engine | `.github/workflows/perf.yml` |
+| S125 | A deploy is proven end to end: ship a new page, a new script and a new cache name into a copy of the site, and a returning reader gets all three while the old cache is deleted | `browser-test.js` "a second version reaches a returning reader" — and it fails when the cache cleanup is removed in a copy |
 
 ## 2. Blocked on the owner
 
@@ -249,3 +250,4 @@
 | 2026-11-29 | `node test-fuzz.js` | 1,773 mutants (including 340 encrypted, with the password), 0 problems |
 | 2026-11-29 | `node browser-test.js` with the concurrency and leak checks | 37 passed |
 | 2026-11-29 | `node tools/perf.js` | 1,135 / 3,508 / 714 ms against 8,000 / 25,000 / 15,000 ms |
+| 2026-11-29 | `node browser-test.js` with the deploy check | 38 passed; fails when the old-cache cleanup is removed |

@@ -1096,6 +1096,72 @@ with zipfile.ZipFile("${path.join(FILES, "many.zip")}", "w", zipfile.ZIP_STORED)
     if (state.message) throw new Error("a message was left behind: " + state.message);
   });
 
+  await check("a second version reaches a returning reader, and the old cache goes", async () => {
+    /* A deploy is a change to the files and to the worker's cache name. This
+       copies the site, loads it, then ships a new version into the copy and asks
+       whether the returning reader gets it — the one path the versioned cache name
+       implies and nothing else proves. */
+    const dir = fs.mkdtempSync(path.join(require("os").tmpdir(), "smlz-deploy-"));
+    const copy = ["index.html", "theme.css", "styles.css", "archive.js", "lib.js", "strings.js",
+                  "app.js", "sw.js", "manifest.webmanifest", "favicon.svg"];
+    for (const name of copy) fs.copyFileSync(path.join(ROOT, name), path.join(dir, name));
+    fs.mkdirSync(path.join(dir, "vendor"), { recursive: true });
+    fs.copyFileSync(path.join(ROOT, "vendor", "export-kit.js"), path.join(dir, "vendor", "export-kit.js"));
+
+    const site = await serve(dir);
+    const base = "http://127.0.0.1:" + site.port + "/";
+    const reader = await browser.newPage();
+
+    try {
+      await reader.goto(base, { waitUntil: "load" });
+      const first = await reader.evaluate(async () => {
+        const registration = await navigator.serviceWorker.ready;
+        const names = await caches.keys();
+        return { scope: registration.scope, names };
+      });
+      if (!first.names.length) throw new Error("nothing was cached on the first visit");
+      const oldCache = first.names[0];
+
+      /* Ship a new version: a marker in the page, a marker in the script, and a
+         new cache name, which is what a release does. */
+      const pageFile = path.join(dir, "index.html");
+      fs.writeFileSync(pageFile, fs.readFileSync(pageFile, "utf8").replace("<title>", "<title data-ship=\"two\">"));
+      fs.appendFileSync(path.join(dir, "app.js"), "\n/* shipped in version two */\n");
+      const swFile = path.join(dir, "sw.js");
+      fs.writeFileSync(swFile, fs.readFileSync(swFile, "utf8").replace(/smlz-[0-9.]+/, "smlz-999.0.0"));
+
+      const second = await reader.evaluate(async () => {
+        const registration = await navigator.serviceWorker.getRegistration();
+        await registration.update();
+        /* skipWaiting is in install and clients.claim in activate. The new cache
+           appears at install and the old one goes at activate, so wait for both —
+           checking after install alone is a race, and it reported one. */
+        for (let i = 0; i < 80; i++) {
+          const names = await caches.keys();
+          if (names.includes("smlz-999.0.0") && names.length === 1) break;
+          await new Promise(resolve => setTimeout(resolve, 100));
+        }
+        const names = await caches.keys();
+        const cache = await caches.open("smlz-999.0.0");
+        const cached = await cache.match("app.js");
+        const text = cached ? await cached.text() : "";
+        return { names, hasNewScript: /shipped in version two/.test(text) };
+      });
+
+      await reader.reload({ waitUntil: "load" });
+      const served = await reader.evaluate(() => document.querySelector("title").getAttribute("data-ship"));
+
+      if (!second.names.includes("smlz-999.0.0")) throw new Error("the new cache was never created: " + second.names.join(","));
+      if (second.names.includes(oldCache)) throw new Error("the old cache " + oldCache + " was not deleted");
+      if (!second.hasNewScript) throw new Error("the new cache does not hold the new script");
+      if (served !== "two") throw new Error("the returning reader was served the old page");
+    } finally {
+      await reader.close();
+      site.server.close();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   await check("a file that is not an archive is refused in words", async () => {
     await page.click("#compressMode");
     await page.click("#extractMode");

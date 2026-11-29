@@ -11,6 +11,27 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.23.0 — 2026-11-29
+
+A deploy, proven rather than assumed.
+
+### Added
+
+- **A second version reaches a returning reader.** The test copies the site to a
+  temporary directory, serves it, loads it so the worker caches version one, then
+  ships a new page, a new script and a new cache name into the copy — which is what
+  a release is. It then asserts that the returning reader gets the new page, that
+  the new cache holds the new script, and that the old cache has been deleted.
+- It was proven by removing the `caches.delete` call in a copy of the repository,
+  which makes it fail — so the check can fail, which is the only thing that makes
+  it worth having.
+
+### Found
+
+The first run failed, and the failure was in the test: it checked the cache list
+after `install` had created the new cache but before `activate` had removed the old
+one. It waits for both now. The page was right; the check was racing it.
+
 ## 1.22.0 — 2026-11-29
 
 Time, the axis every other gate could not see.
