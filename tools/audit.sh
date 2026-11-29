@@ -28,6 +28,7 @@ run() {
 }
 
 run "engine tests"        node test-node.js
+run "round trips"         node test-roundtrip.js
 run "interop with python" node test-interop.js
 run "tests badge"         python3 tools/badges.py --check
 run "pending page"        python3 tools/build_pending.py --check

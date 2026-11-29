@@ -780,6 +780,13 @@
       var file = files[i];
       var data = toBytes(file.data);
       var name = file.name || ("file" + i);
+      /* A writer that emits /etc/passwd or ../../x is a foot-gun for whoever
+         unpacks it with another tool, which will not sanitise the way this page
+         does. Refuse, and say what to do about it. */
+      if (/^\//.test(name) || /^[A-Za-z]:/.test(name) || name.split("/").indexOf("..") !== -1) {
+        throw new Error("Refusing to write \"" + name + "\": an absolute path, a drive letter, or .. in it. " +
+                        "Pass a relative path — Archive.safePath(name) makes one.");
+      }
       var header = new Uint8Array(512);
       var view = header;
       var nameBytes = utf8(name);

@@ -30,6 +30,8 @@ jobs:
           node-version: "20"
       - name: Engine tests
         run: node test-node.js
+      - name: Every writer against its reader
+        run: node test-roundtrip.js
       - name: The engine keeps its coverage
         # A floor, not a target: the engine parses hostile input, so a change that
         # drops a tenth of it out of the tests should stop the build.
