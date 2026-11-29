@@ -11,6 +11,33 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.24.0 — 2026-11-29
+
+The ledger, audited.
+
+### Added
+
+- **`tools/check_ledger.py`** reads the Evidence column of every shipped row and
+  resolves it: a commit hash must exist in this repository, a file path must
+  exist, a command must name a real script, a quoted test name must appear in one
+  of the test files. It runs in CI, and in `tools/audit.sh`.
+- The contract is stated in the ledger's own header: put the checkable claim in
+  the Evidence column, because only Evidence is checked.
+
+### Found
+
+The checker needed five fixes before it was right, and every one was mine: a
+`lstrip("./")` that ate the leading dot of `.github/`, a run id read as a commit,
+an `npx` package name read as a file, a URL path read as a path on disk, and a bare
+file name it could not find without searching the tree. It passes on the real
+ledger now, and fails on two planted claims.
+
+### What it does not do
+
+It does not check the *numbers* in historical rows — "20/20 node test-node.js" was
+true then and is not the count today. It checks that claims are resolvable, not
+that they are current; the current counts live in STATUS.md and in CI.
+
 ## 1.23.0 — 2026-11-29
 
 A deploy, proven rather than assumed.
