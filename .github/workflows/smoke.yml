@@ -23,32 +23,35 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # was @v4
       - name: Wait for the deploy to settle, then ask the live site
+        # Pages builds asynchronously after a push, so a file that is new in this
+        # commit is 404 for a minute. The whole set is retried, not just the root:
+        # the first version of this step checked the files once and failed on a
+        # page that was already on its way.
         run: |
           set -uo pipefail
           BASE=https://drsamonline.github.io/smlz
-          for attempt in 1 2 3 4 5 6 7 8; do
-            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$BASE/") || code=000
-            [ "$code" = "200" ] && break
-            echo "attempt $attempt: $code — waiting"
+          FILES=("" "index.html" "app.js" "archive.js" "lib.js" "strings.js" \
+                 "styles.css" "theme.css" "sw.js" "manifest.webmanifest" \
+                 "favicon.svg" "pending.html" "404.html")
+
+          for attempt in $(seq 1 12); do
+            fail=0
+            for path in "${FILES[@]}"; do
+              code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$BASE/$path")
+              [ "$code" = "200" ] || { fail=1; [ "$attempt" = "12" ] && printf '%-22s %s\n' "/$path" "$code"; }
+            done
+            if [ "$fail" = "0" ]; then
+              echo "attempt $attempt: all ${#FILES[@]} files answer 200"
+              break
+            fi
+            echo "attempt $attempt: not all files are live yet — waiting for the Pages build"
             sleep 15
           done
-          [ "$code" = "200" ] || { echo "::error::the site answered $code"; exit 1; }
-
-          fail=0
-          for path in "" "index.html" "app.js" "archive.js" "lib.js" "strings.js" \
-                      "styles.css" "theme.css" "sw.js" "manifest.webmanifest" \
-                      "favicon.svg" "pending.html" "404.html"; do
-            url="$BASE/$path"
-            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$url")
-            printf '%-22s %s\n' "/${path}" "$code"
-            [ "$code" = "200" ] || fail=1
-          done
+          [ "$fail" = "0" ] || { echo "::error::the live site is missing something the app needs"; exit 1; }
 
           # The page must still be the app, not a placeholder or an error page.
           body=$(curl -s --max-time 20 "$BASE/")
-          echo "$body" | grep -q '<title>SMLZ' || { echo "::error::the live page has no SMLZ title"; fail=1; }
-          echo "$body" | grep -q 'src="archive.js"' || { echo "::error::the live page does not load the engine"; fail=1; }
-          echo "$body" | grep -q 'manifest.webmanifest' || { echo "::error::the live page has no manifest"; fail=1; }
-
-          [ "$fail" = "0" ] || { echo "::error::the live site is missing something the app needs"; exit 1; }
-          echo "the live site serves every file the app needs"
+          echo "$body" | grep -q '<title>SMLZ' || { echo "::error::the live page has no SMLZ title"; exit 1; }
+          echo "$body" | grep -q 'src="archive.js"' || { echo "::error::the live page does not load the engine"; exit 1; }
+          echo "$body" | grep -q 'manifest.webmanifest' || { echo "::error::the live page has no manifest"; exit 1; }
+          echo "the live site serves every file the app needs, and the page is the app"
