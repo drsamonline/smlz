@@ -4,7 +4,7 @@
 |---|---|
 | Repository | https://github.com/drsamonline/smlz |
 | This page, rendered | https://drsamonline.github.io/smlz/pending.html |
-| Version | 1.25.0 |
+| Version | 1.26.0 |
 | Owner | Dr Sohil Momin — sohilmomin2000@gmail.com |
 | Updated | 2026-11-29 |
 | Rule | A row is only in **Shipped** with a command or a commit behind it. Everything else is a claim, and claims live in the other sections. |
@@ -144,6 +144,9 @@
 | S127 | Two ledger rows pointed at commits that only the local clone could resolve — a rebase had rewritten them out of `main` — and CI found it on the checker's first run | S01 now names the root commit `31a8a6c`; S18 names the workflow and job instead of a run on a lost hash |
 | S128 | `tools/check_changelog.py` — every documented version is tagged, every tag has notes, sections are newest first, the top section is `VERSION` | `python3 tools/check_changelog.py` → 32 sections, 18 tags; fails on a planted section and a planted tag |
 | S129 | `v1.13.1` and `v1.13.2` were documented and never tagged — tagged after the fact at the commits that shipped them, with notes saying so | tags on `f2efb4c` and `b27360f`; releases marked not-latest |
+| S130 | `tools/check_docs.py` — the overview and the agent notes name only files that exist, the overview names every fleet member, and the page's fleet nav agrees with `tools/fleet.txt` in both directions | 57 claims resolve; fails on a planted stale file name and on a member removed from `fleet.txt` while the nav still links it |
+| S131 | `AGENT_PROMPT.md` still pointed at `docs/pending.html`, twice, after the page moved to the root | both references corrected; `check_docs.py` finds them from now on |
+| S132 | `tools/docrefs.py` — what counts as a claim, written once for the checkers that read prose | imported by `check_docs.py`; `check_ledger.py` points at it |
 
 ## 2. Blocked on the owner
 

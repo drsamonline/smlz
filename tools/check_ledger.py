@@ -15,6 +15,10 @@ A claim that cannot be resolved is a claim nobody can check. Hashes from sibling
 repositories are noted, not failed: they are real, and they are not here.
 
 Needs git history; CI checks out with fetch-depth 0 so it can see it.
+
+The rules about what counts as a claim live in `tools/docrefs.py`, shared with
+`check_docs.py`. This file keeps its own because it also resolves commit
+hashes and sibling repositories; the path and command rules are the same.
 """
 
 from __future__ import annotations

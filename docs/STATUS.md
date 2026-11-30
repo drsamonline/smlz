@@ -1,11 +1,11 @@
 # STATUS — smlz, in one screen
 
-<!-- version: 1.25.0 -->
+<!-- version: 1.26.0 -->
 
 | Field | Value |
 |---|---|
 | Verify everything | `tools/audit.sh` — eleven gates, one verdict |
-| Version | 1.25.0 |
+| Version | 1.26.0 |
 | Live | https://drsamonline.github.io/smlz/ |
 | Ledger | [PENDING.md](../PENDING.md) · [as a page](../pending.html) |
 | Changes | [CHANGELOG.md](../CHANGELOG.md) |
@@ -45,6 +45,7 @@ no install, no server, no upload and no network after the page loads.
 | Licence | 5 files agree | `python3 tools/check_licence.py` |
 | Ledger | every claim resolves | `python3 tools/check_ledger.py` |
 | Changelog | 32 sections, 18 tags, newest first | `python3 tools/check_changelog.py` |
+| Documents | overview, agent notes and fleet nav agree with `tools/fleet.txt` | `python3 tools/check_docs.py` |
 | Live site | 13 files + 3 markers | `Smoke` workflow |
 | Performance | 1.1 s cold start, 0.7 s for 5,000 entries (ceilings 8 s / 15 s) | `node tools/perf.js` |
 

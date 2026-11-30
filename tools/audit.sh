@@ -36,6 +36,7 @@ run "pending page"        python3 tools/build_pending.py --check
 run "status page"         python3 tools/check_status.py
 run "ledger claims"      python3 tools/check_ledger.py
 run "changelog"          python3 tools/check_changelog.py
+run "documents"          python3 tools/check_docs.py
 run "licence"             python3 tools/check_licence.py
 run "links (offline)"     python3 tools/check_links.py --offline
 run "shell budget"        python3 tools/check_budget.py

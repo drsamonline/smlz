@@ -11,6 +11,31 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.26.0 — 2026-11-30
+
+The prose documents, checked like the rest.
+
+### Added
+
+- **`tools/check_docs.py`**: `PROJECT_OVERVIEW.md` and `AGENT_PROMPT.md` may only
+  name files that exist, and only run commands that name real scripts; the
+  overview must name every member of `tools/fleet.txt`; and the page's fleet nav
+  must agree with that file in both directions — a nav that links a member the
+  list has lost, or a member the nav has not caught up with, fails.
+- **`tools/docrefs.py`**: what counts as a claim — a path, a command, a fleet
+  member — written once for the checkers that read prose.
+
+### Fixed
+
+- **`AGENT_PROMPT.md` still pointed at `docs/pending.html`, twice**, after that
+  page moved to the root eleven releases ago. Both references are corrected.
+
+### Rule worth stating
+
+Every fleet member must appear in the *overview*; the agent notes only have to
+name files correctly. Requiring all eight names in both would be a rule about
+prose, not about truth.
+
 ## 1.25.0 — 2026-11-29
 
 The changelog, audited the same way as the ledger.

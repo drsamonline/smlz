@@ -11,7 +11,7 @@ Read `PROJECT_OVERVIEW.md` first: it is the boundary. This file is the method.
 | 3 | Identify a container by its magic bytes, never by its extension. | a `.zip` that is a gzip stream still opens; a renamed `.dr` is still CHCE |
 | 4 | A format the engine cannot read is named, with the reason, and refused. | a half-read archive is worse than a refusal |
 | 5 | Every claim in the README, the page or the ledger has a command or a commit behind it. | the badge that lied in kosh is the cautionary tale |
-| 6 | Never edit `docs/pending.html` by hand. Edit `PENDING.md`, then run `python3 tools/build_pending.py`. | CI fails on drift |
+| 6 | Never edit `pending.html` by hand. Edit `PENDING.md`, then run `python3 tools/build_pending.py`. | CI fails on drift |
 | 7 | Nothing is "done" until `node test-node.js`, `node browser-test.js` and `python3 tools/build_pending.py --check` have run and their output has been read. | a green commit is not a passing test |
 | 8 | Deploy to GitHub Pages and nothing else. No Netlify, no Vercel, no deploy workflow. | one host, one behaviour: what is committed is what is served |
 
@@ -47,4 +47,4 @@ Read `PROJECT_OVERVIEW.md` first: it is the boundary. This file is the method.
 | `index.html`, `styles.css`, `theme.css` | the page and its tokens |
 | `vendor/export-kit.js` | the fleet's ZIP writer, vendored |
 | `test-node.js`, `browser-test.js` | the two test suites |
-| `PENDING.md` → `docs/pending.html` | the ledger and its rendered page |
+| `PENDING.md` → `pending.html` | the ledger and its rendered page |

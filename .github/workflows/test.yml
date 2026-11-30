@@ -61,6 +61,8 @@ jobs:
         run: python3 tools/check_ledger.py
       - name: Every documented version is tagged, and every tag has notes
         run: python3 tools/check_changelog.py
+      - name: The documents and the fleet nav agree with tools/fleet.txt
+        run: python3 tools/check_docs.py
       - name: The shell is local, inside its budget, and fully cached
         run: python3 tools/check_budget.py
       - name: VERSION is the version that was released
