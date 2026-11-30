@@ -4,7 +4,7 @@
 |---|---|
 | Repository | https://github.com/drsamonline/smlz |
 | This page, rendered | https://drsamonline.github.io/smlz/pending.html |
-| Version | 1.34.1 |
+| Version | 1.34.2 |
 | Owner | Dr Sohil Momin — sohilmomin2000@gmail.com |
 | Updated | 2026-11-29 |
 | Rule | A row is only in **Shipped** with a command or a commit behind it. Everything else is a claim, and claims live in the other sections. |
@@ -169,6 +169,9 @@
 | S152 | Two signatures added while there: LZ4 frame (`04 22 4D 18`) and bare LZMA (`5D 00 00`) | same test, eight formats |
 | S153 | The 1.34.0 handoffs were wrong: they said ziptastic reads 7z, XZ, Zstandard, bzip2, LZ4 and bare LZMA. ziptastic reads and writes `.dr` and nothing else | every reason corrected: `.dr` → ziptastic, `.tar.xz`/`.tar.bz2`/`.tar.zst` → kosh, the rest → the upstream tool, named |
 | S154 | A test now requires that a refusal names the tool that actually does the job, so a plausible sibling can no longer stand in for a real one | `test-node.js` "a format SMLZ cannot read says who can, and links there" |
+| S155 | The fleet's format boundaries are written down once, in `compfactory/docs/FLEET.md` — eight members, who reads what, the handoff protocol, and the browser rule | `docs/FLEET.md` in compfactory; every member links to it |
+| S156 | Each member now says what arrives from smlz: ziptastic and a2z in their `PROJECT_OVERVIEW.md`, kosh likewise, HCS and heavenzip in theirs, lexora in its `README.md`, and the hub's CHCE section | commits `d345e99` (ziptastic), `adbf483` (a2z), `9567d4f` (kosh), `b6a9c03` (HCS), `edafd64` (heavenzip), `b6b2b51` (lexora), `de7e999` (hub) |
+| S157 | The canonical page states the correction plainly: ziptastic is not a 7z or XZ reader, and the table that said so was smlz 1.34.0, corrected in 1.34.1 | `docs/FLEET.md`, "ziptastic is not a 7z reader" |
 
 ## 2. Blocked on the owner
 

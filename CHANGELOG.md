@@ -11,6 +11,23 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.34.2 — 2026-11-30
+
+The fleet's boundaries, written down once.
+
+### Added
+
+- **`compfactory/docs/FLEET.md`** — the canonical page for the eight members: what
+  each one is, which formats each reads, the handoff protocol, and the browser rule
+  that puts codecs in a2z and keeps smlz binary-free.
+- **Each member now says what arrives from smlz**: ziptastic and a2z in their
+  overviews, kosh with the `.tar.xz`/`.tar.bz2`/`.tar.zst` and inspection routes, HCS
+  and heavenzip in their family sections, lexora in its README, and the hub's CHCE
+  section points at the page.
+- The canonical page states the 1.34.0 correction plainly, so the next person to
+  write a handoff table starts from the members' READMEs rather than from the
+  fleet's shape.
+
 ## 1.34.1 — 2026-11-30
 
 The handoffs in 1.34.0 named the wrong tools, and this corrects them.
