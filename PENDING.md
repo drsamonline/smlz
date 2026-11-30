@@ -4,7 +4,7 @@
 |---|---|
 | Repository | https://github.com/drsamonline/smlz |
 | This page, rendered | https://drsamonline.github.io/smlz/pending.html |
-| Version | 1.33.1 |
+| Version | 1.34.0 |
 | Owner | Dr Sohil Momin — sohilmomin2000@gmail.com |
 | Updated | 2026-11-29 |
 | Rule | A row is only in **Shipped** with a command or a commit behind it. Everything else is a claim, and claims live in the other sections. |
@@ -164,6 +164,9 @@
 | S147 | The coverage floor is per file and now covers `lib.js` as well as `archive.js`: 88% lines, 90% functions, 65% branches each | `npx c8 --per-file --check-coverage …` → archive 90.2 / 94.3 / 84.0, lib 100 / 100 / 67.6 |
 | S148 | Two `lib.js` cases added while raising its branch coverage: sort ties in both size orders, and a sample of a zero-length file | `test-node.js` "the entry list filters and sorts as asked" |
 | S149 | The fuzz's mutation count depended on gzip's output length, which depends on the zlib build — CI judged 1,772 where a laptop judged 1,773, and the count gate failed on a legitimate difference | truncation is 24 fixed fractions of the file, so the total is 1,614 on any machine |
+| S150 | Every format smlz cannot read now names the member that reads it and links there: 7z, XZ, Zstandard, bzip2, LZ4, bare LZMA and `.dr` to ziptastic; CAB, XAR, cpio, LZH, ISO and RAR to kosh | `test-node.js` "a format SMLZ cannot read says who can, and links there"; `browser-test.js` the 7z and cab checks |
+| S151 | The handoff never reached the reader: the per-file refusal built a new `Error` and dropped `tool` and `toolLabel`, so every refusal since the feature was written showed no link | fields carried across; both browser checks pass |
+| S152 | Two signatures added while there: LZ4 frame (`04 22 4D 18`) and bare LZMA (`5D 00 00`) | same test, eight formats |
 
 ## 2. Blocked on the owner
 
@@ -182,9 +185,9 @@
 |---|---|---|---|---|---|
 | E01 | ZIP64 writing (current writer is 32-bit) | archives over 4 GiB or 65,535 entries cannot be produced | M | High | D05 |
 | F01 | **E11 withdrawn.** `.hzpkg` has no magic of its own — read heavenzip's `src/orchestrator/detector.cpp`: it detects the *input* type, and `compress` writes the last tool's output plus a `.hzpipeline` sidecar. There is nothing for a browser to sniff, so the honest answer is that smlz cannot recognise one. | a wrong signature would be worse than no signature | — | — | — |
-| E15 | Zstandard / Brotli read+write via WASM | would break the zero-dependency rule | L | High | D01 |
-| E16 | 7z / RAR reading via WASM | same | XL | Med | D01 |
-| E17 | XZ / bzip2 reading via WASM | same | L | Med | D01 |
+| E15 | Zstandard / Brotli read+write via WASM | **decided: not in smlz** — a `.wasm` binary breaks the shell budget and duplicates ziptastic; smlz detects the format and hands off. a2z is where codecs live | XL | — | answered |
+| E16 | 7z / RAR reading via WASM | **decided: not in smlz** — same reason; the refusal names ziptastic (7z) and kosh (RAR listing) | XL | — | answered |
+| E17 | XZ / bzip2 reading via WASM | **decided: not in smlz** — same reason; both are detected and handed to ziptastic | L | — | answered |
 
 ## 5. Enhancements — app
 

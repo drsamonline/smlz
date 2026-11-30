@@ -1,11 +1,11 @@
 # STATUS — smlz, in one screen
 
-<!-- version: 1.33.1 -->
+<!-- version: 1.34.0 -->
 
 | Field | Value |
 |---|---|
 | Verify everything | `tools/audit.sh` — eleven gates, one verdict |
-| Version | 1.33.1 |
+| Version | 1.34.0 |
 | Live | https://drsamonline.github.io/smlz/ |
 | Ledger | [PENDING.md](../PENDING.md) · [as a page](../pending.html) |
 | Changes | [CHANGELOG.md](../CHANGELOG.md) |
@@ -32,10 +32,10 @@ no install, no server, no upload and no network after the page loads.
 
 | Suite | Checks | Command |
 |---|---|---|
-| Engine | 49 | `node test-node.js` |
+| Engine | 50 | `node test-node.js` |
 | Round trips (writers vs readers) | 13 properties | `node test-roundtrip.js` |
 | Reader fuzz | 1,614 mutants, including encrypted archives and manifests | `node test-fuzz.js` |
-| Browser (headless Chrome) | 38 | `node browser-test.js` |
+| Browser (headless Chrome) | 40 | `node browser-test.js` |
 | Accessibility | 8 rules × 5 states (light, dark, workspace, the two other pages, forced colours) | inside `browser-test.js` — no axe, no dependency |
 | Interop (python both ways) | 6 | `node test-interop.js` |
 | Coverage floor | per file: 88% lines / 90% funcs / 65% branches | `npx c8 --per-file --check-coverage …` |

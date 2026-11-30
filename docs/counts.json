@@ -1,6 +1,6 @@
 {
   "browser-test": {
-    "passed": 38,
+    "passed": 40,
     "failed": 0
   },
   "test-fuzz": {
@@ -12,7 +12,7 @@
     "failed": 0
   },
   "test-node": {
-    "passed": 49,
+    "passed": 50,
     "failed": 0
   },
   "test-roundtrip": {

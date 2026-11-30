@@ -669,6 +669,42 @@ function textOf(bytes) {
       "ziptastic decodes .dr streams; heavenzip runs a whole pipeline.");
   });
 
+  await test("a format SMLZ cannot read says who can, and links there", () => {
+    const SIBLINGS = [
+      "https://github.com/drsamonline/ziptastic",
+      "https://github.com/drsamonline/kosh"
+    ];
+    const cases = [
+      ["7z", [0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c], "ziptastic"],
+      ["xz", [0xfd, 0x37, 0x7a, 0x58, 0x5a, 0x00], "ziptastic"],
+      ["zstd", [0x28, 0xb5, 0x2f, 0xfd], "ziptastic"],
+      ["bzip2", [0x42, 0x5a, 0x68, 0x39], "ziptastic"],
+      ["lz4", [0x04, 0x22, 0x4d, 0x18], "ziptastic"],
+      ["cab", [0x4d, 0x53, 0x43, 0x46], "kosh"],
+      ["xar", [0x78, 0x61, 0x72, 0x21], "kosh"],
+      ["cpio", [0x30, 0x37, 0x30, 0x37, 0x30, 0x31], "kosh"]
+    ];
+
+    for (const [name, magic, sibling] of cases) {
+      const kind = Archive.detect(Uint8Array.from(magic));
+      assert.strictEqual(kind.format, name, `${name} was read as ${kind.format}`);
+      assert.ok(kind.decodable === false, `${name} should not claim to be decodable`);
+      assert.strictEqual(kind.toolLabel, sibling, `${name} points at ${kind.toolLabel}`);
+      assert.ok(SIBLINGS.indexOf(kind.tool) !== -1, `${name} links to ${kind.tool}, which is not a known sibling`);
+      assert.ok(kind.reason && kind.reason.length > 20, `${name} gives no reason`);
+    }
+
+    /* The same handoff must survive the trip through open(), which is what the page sees. */
+    return Archive.open(Uint8Array.from([0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c, 0, 0, 0, 0])).then(
+      () => { throw new Error("a 7z opened, which it should not"); },
+      error => {
+        assert.strictEqual(error.format, "7z");
+        assert.strictEqual(error.toolLabel, "ziptastic");
+        assert.ok(SIBLINGS.indexOf(error.tool) !== -1);
+      }
+    );
+  });
+
   await test("every language says the same things, and the page asks for real keys", () => {
     /* strings.js wants a window; give it one and read the table back. */
     const sandbox = { window: {} };

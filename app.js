@@ -831,7 +831,13 @@
             return result.format;
           }, function (error) {
             var reason = kind.decodable ? (error.message || "could not be read.") : (kind.reason || "not a format SMLZ can unpack.");
-            throw new Error(source.name + ": " + reason);
+            /* A new Error loses the handoff the engine put on the old one, and the
+               reader then gets a refusal with nowhere to go. Carry it across. */
+            var refusal = new Error(source.name + ": " + reason);
+            refusal.format = kind.format;
+            refusal.tool = error.tool || kind.tool;
+            refusal.toolLabel = error.toolLabel || kind.toolLabel;
+            throw refusal;
           });
         });
       }, Promise.resolve()).then(function () {
@@ -861,7 +867,7 @@
       state.busy = false;
       hideProgress();
       draw();
-      showMessage(error.message, error.tool ? { href: error.tool, label: "Open ziptastic" } : null);
+      showMessage(error.message, error.tool ? { href: error.tool, label: "Open " + (error.toolLabel || "ziptastic") } : null);
     });
   }
 
@@ -1236,7 +1242,7 @@
         return;
       }
       showMessage(error.message || "That did not work. Check the file and try again.",
-        error.tool ? { href: error.tool, label: "Open ziptastic" } : null);
+        error.tool ? { href: error.tool, label: "Open " + (error.toolLabel || "ziptastic") } : null);
     });
   }
 

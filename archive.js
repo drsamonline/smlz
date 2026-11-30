@@ -126,6 +126,11 @@
   }
 
   /* The container is named by its bytes. The extension is a hint, never proof. */
+  /* The siblings a refusal can point at. SMLZ carries no binary decoders, so a
+     format it cannot read is not a dead end: it says which product reads it. */
+  var TOOL_ZIPTASTIC = "https://github.com/drsamonline/ziptastic";
+  var TOOL_KOSH = "https://github.com/drsamonline/kosh";
+
   function detect(bytes) {
     var b = toBytes(bytes);
     if (!b.length) {
@@ -143,26 +148,33 @@
         format: "chce",
         label: "CHCE stream (ziptastic)",
         decodable: false,
-        reason: "This is a ziptastic .dr stream. Its codecs (rANS, BWT, PPMd, LZMA2) live in the native ziptastic binary, not in a browser.",
-        tool: "https://github.com/drsamonline/ziptastic"
+        reason: "This is a ziptastic .dr stream. Its codecs (rANS, BWT, PPMd, LZMA2) live in ziptastic — the native binary today, and its WebAssembly build as that lands.",
+        tool: TOOL_ZIPTASTIC,
+        toolLabel: "ziptastic"
       };
     }
-    if (startsWith(b, [0x28, 0xb5, 0x2f, 0xfd])) return { format: "zstd", label: "Zstandard", decodable: false, reason: "Zstandard has no browser decoder yet." };
-    if (startsWith(b, [0xfd, 0x37, 0x7a, 0x58, 0x5a, 0x00])) return { format: "xz", label: "XZ", decodable: false, reason: "XZ needs an LZMA2 decoder the browser does not provide." };
-    if (startsWith(b, [0x42, 0x5a, 0x68])) return { format: "bzip2", label: "bzip2", decodable: false, reason: "bzip2 is not available in the browser." };
-    if (startsWith(b, [0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c])) return { format: "7z", label: "7-Zip", decodable: false, reason: "7-Zip is not available in the browser." };
-    if (startsWith(b, [0x52, 0x61, 0x72, 0x21, 0x1a, 0x07])) return { format: "rar", label: "RAR", decodable: false, reason: "RAR is not available in the browser." };
-    if (startsWith(b, [0x4d, 0x53, 0x43, 0x46])) return { format: "cab", label: "Microsoft Cabinet", decodable: false, reason: "CAB needs Microsoft's decoder; kosh opens it." };
-    if (startsWith(b, [0x21, 0x3c, 0x61, 0x72, 0x63, 0x68, 0x3e, 0x0a])) return { format: "ar", label: "ar archive (.deb)", decodable: false, reason: "ar is a container of members, not a compressed archive. kosh reads it." };
-    if (startsWith(b, [0x78, 0x61, 0x72, 0x21])) return { format: "xar", label: "XAR archive", decodable: false, reason: "XAR needs Apple's decoder. kosh reads it." };
+    if (startsWith(b, [0x28, 0xb5, 0x2f, 0xfd])) return { format: "zstd", label: "Zstandard", decodable: false, reason: "SMLZ carries no binary decoders. ziptastic reads Zstandard, natively and — as its WebAssembly build lands — in a tab.", tool: TOOL_ZIPTASTIC, toolLabel: "ziptastic" };
+    if (startsWith(b, [0xfd, 0x37, 0x7a, 0x58, 0x5a, 0x00])) return { format: "xz", label: "XZ", decodable: false, reason: "XZ needs an LZMA2 decoder, which SMLZ does not carry. ziptastic has one.", tool: TOOL_ZIPTASTIC, toolLabel: "ziptastic" };
+    if (startsWith(b, [0x42, 0x5a, 0x68])) return { format: "bzip2", label: "bzip2", decodable: false, reason: "bzip2 needs a Huffman-stage decoder SMLZ does not carry. ziptastic reads it.", tool: TOOL_ZIPTASTIC, toolLabel: "ziptastic" };
+    if (startsWith(b, [0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c])) return { format: "7z", label: "7-Zip", decodable: false, reason: "7-Zip is a container of LZMA and BCJ filters, and SMLZ carries neither. ziptastic reads 7-Zip.", tool: TOOL_ZIPTASTIC, toolLabel: "ziptastic" };
+    if (startsWith(b, [0x52, 0x61, 0x72, 0x21, 0x1a, 0x07])) return { format: "rar", label: "RAR", decodable: false, reason: "RAR's compression is proprietary; unrar is the only extractor, and neither SMLZ nor kosh carries it. kosh can still list the members.", tool: TOOL_KOSH, toolLabel: "kosh" };
+    if (startsWith(b, [0x04, 0x22, 0x4d, 0x18])) {
+      return { format: "lz4", label: "LZ4 frame", decodable: false, reason: "LZ4 is a speed-first codec SMLZ does not carry. ziptastic reads it.", tool: TOOL_ZIPTASTIC, toolLabel: "ziptastic" };
+    }
+    if (b.length >= 13 && b[0] === 0x5d && b[1] === 0x00 && b[2] === 0x00 && u64(b, 5) > 0) {
+      return { format: "lzma", label: "LZMA (alone)", decodable: false, reason: "This is a bare LZMA stream, which SMLZ does not carry. ziptastic reads it.", tool: TOOL_ZIPTASTIC, toolLabel: "ziptastic" };
+    }
+    if (startsWith(b, [0x4d, 0x53, 0x43, 0x46])) return { format: "cab", label: "Microsoft Cabinet", decodable: false, reason: "CAB needs Microsoft's LZX/MSZIP decoder; kosh opens it.", tool: TOOL_KOSH, toolLabel: "kosh" };
+    if (startsWith(b, [0x21, 0x3c, 0x61, 0x72, 0x63, 0x68, 0x3e, 0x0a])) return { format: "ar", label: "ar archive (.deb)", decodable: false, reason: "ar is a container of members, not a compressed archive. kosh reads it.", tool: TOOL_KOSH, toolLabel: "kosh" };
+    if (startsWith(b, [0x78, 0x61, 0x72, 0x21])) return { format: "xar", label: "XAR archive", decodable: false, reason: "XAR needs Apple's decoder. kosh reads it.", tool: TOOL_KOSH, toolLabel: "kosh" };
     if (startsWith(b, [0x30, 0x37, 0x30, 0x37, 0x30, 0x31]) || startsWith(b, [0x30, 0x37, 0x30, 0x37, 0x30, 0x37])) {
-      return { format: "cpio", label: "cpio archive", decodable: false, reason: "cpio is not available in the browser. kosh reads it." };
+      return { format: "cpio", label: "cpio archive", decodable: false, reason: "cpio is a Unix container SMLZ does not carry. kosh reads it.", tool: TOOL_KOSH, toolLabel: "kosh" };
     }
     if (b.length >= 6 && b[2] === 0x2d && b[3] === 0x6c && (b[4] === 0x68 || b[4] === 0x7a)) {
-      return { format: "lzh", label: "LHA / LZH archive", decodable: false, reason: "LZH is not available in the browser. kosh reads it." };
+      return { format: "lzh", label: "LHA / LZH archive", decodable: false, reason: "LZH is a Japanese archive format SMLZ does not carry. kosh reads it.", tool: TOOL_KOSH, toolLabel: "kosh" };
     }
     if (b.length >= 32774 && startsWith(b, [0x43, 0x44, 0x30, 0x30, 0x31], 32769)) {
-      return { format: "iso", label: "ISO 9660 image", decodable: false, reason: "An ISO is a filesystem image, not an archive. kosh inspects one." };
+      return { format: "iso", label: "ISO 9660 image", decodable: false, reason: "An ISO is a filesystem image, not an archive. kosh inspects one.", tool: TOOL_KOSH, toolLabel: "kosh" };
     }
     if (b.length >= 262 && startsWith(b, [0x75, 0x73, 0x74, 0x61, 0x72], 257)) {
       return { format: "tar", label: "TAR archive", decodable: true };
@@ -1086,6 +1098,7 @@
       var error = new Error(kind.reason || (kind.label + " is not a format SMLZ can unpack."));
       error.format = kind.format;
       error.tool = kind.tool;
+      error.toolLabel = kind.toolLabel;
       throw error;
     });
   }

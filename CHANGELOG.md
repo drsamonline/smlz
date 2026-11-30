@@ -11,6 +11,34 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.34.0 — 2026-11-30
+
+Every refusal now says who can read the file.
+
+### Added
+
+- **A handoff on every format smlz cannot read.** 7z, XZ, Zstandard, bzip2, LZ4,
+  bare LZMA and ziptastic's `.dr` point at **ziptastic**; CAB, XAR, cpio, LZH, ISO
+  and RAR point at **kosh**. The message says which, and the link says
+  "Open ziptastic" or "Open kosh" rather than always the former.
+- **Two more signatures**: LZ4 frame and bare LZMA, both common in the wild.
+
+### Fixed
+
+- **The handoff never reached the reader.** The per-file refusal built a new
+  `Error(source.name + ": " + reason)` and dropped the `tool` and `toolLabel` the
+  engine had put on the original — so every format refusal since the feature was
+  written showed the reason and no link. The fields are carried across now, and two
+  browser checks hold them.
+
+### Decided
+
+The three WASM enhancements are answered rather than pending: **no WebAssembly in
+smlz**. A `.wasm` file would put a binary in a page whose promise is that it is one
+readable file, break the shell budget, and put a second, slower answer to a
+question ziptastic already answers. ziptastic's build is where codecs belong; a2z
+is the browser front door for them. smlz detects, refuses in words, and hands off.
+
 ## 1.33.1 — 2026-11-30
 
 A count that depended on the machine.

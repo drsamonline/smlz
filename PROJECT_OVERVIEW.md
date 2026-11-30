@@ -31,6 +31,27 @@ The direction matters too. Someone holding `assets.dr` does not need a browser a
 to open it; someone holding a ZIP of PNGs wants to look inside it without
 installing anything. smlz is for the second person.
 
+### Who reads what
+
+A format smlz cannot read is not a dead end: the refusal names the member that
+reads it, and links there.
+
+| Format | Read by | How |
+|---|---|---|
+| ZIP, TAR, TAR.GZ, GZIP, DEFLATE | **smlz** | the platform's own codec, no binary |
+| 7z, XZ, Zstandard, bzip2, LZ4, bare LZMA, `.dr` | **ziptastic** | the native binary today; its WebAssembly build is what will make these readable in a tab |
+| CAB, XAR, cpio, LZH, ISO, RAR (listing) | **kosh** | the local workbench |
+
+### Why there is no WebAssembly here
+
+ziptastic's WebAssembly build is the right place for codecs, and it is the wrong
+place to put them twice. A `.wasm` file in smlz would mean a binary in a page whose
+promise is that it is one readable file, a shell budget that no longer fits, and a
+second, slower answer to a question ziptastic already answers. When that build
+lands, the browser front door for it is **a2z**, which is the member that hosts
+codecs; smlz keeps its job — the wrappers people actually meet, on the platform's
+own codec, with nothing to download.
+
 ## The three habits it shares with ziptastic
 
 1. **Identify by content, never by name.** `detect()` reads magic bytes: ZIP, TAR
