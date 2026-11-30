@@ -11,6 +11,24 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.30.1 — 2026-11-30
+
+A rebase moved the commit; the tag stayed behind.
+
+### Fixed
+
+- **The `v1.30.0` tag pointed at a commit no longer reachable from `main`** after a
+  rebase onto a remote commit. CI's release gate read the newest *reachable* tag,
+  found `v1.29.1`, and failed — correctly. The tag was deleted, re-pointed at the
+  rebased commit, the release recreated, and this patch release exists because the
+  gate cannot be told to ignore its own history.
+
+### Worth saying
+
+Rebase, then re-tag, then push — in that order. `git describe --tags` only sees tags
+it can reach, which is exactly the right strictness for a release gate and exactly
+the wrong thing to forget after rewriting a commit.
+
 ## 1.30.0 — 2026-11-30
 
 The security policy against the code that has to keep it.

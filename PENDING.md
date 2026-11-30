@@ -4,7 +4,7 @@
 |---|---|
 | Repository | https://github.com/drsamonline/smlz |
 | This page, rendered | https://drsamonline.github.io/smlz/pending.html |
-| Version | 1.30.0 |
+| Version | 1.30.1 |
 | Owner | Dr Sohil Momin — sohilmomin2000@gmail.com |
 | Updated | 2026-11-29 |
 | Rule | A row is only in **Shipped** with a command or a commit behind it. Everything else is a claim, and claims live in the other sections. |
@@ -157,6 +157,7 @@
 | S140 | `PRIVACY.md` said "one preference: the theme" while the code stored three — the policy now names all three keys and what each holds | the three keys, with a table and how to clear them |
 | S141 | 1.29.0 was committed without the page-scoping fix — I patched the checker after staging, again — and CI caught it on the first run | fixed in 1.29.1; the committed file is checked with `git show HEAD:` before the push |
 | S142 | The security policy is checked against the code: its three size ceilings must equal the `MAX_*` constants, and the two defences it names must have a test behind them | `python3 tools/check_privacy.py` → "size ceilings: MAX_FILE=100 MB MAX_OUTPUT=250 MB MAX_TOTAL=300 MB"; fails when a limit is raised in code or a defence is dropped from the policy |
+| S143 | A rebase left the `v1.30.0` tag on a commit no longer reachable from `main`, so CI's release gate saw `v1.29.1` — the tag was deleted, re-pointed at the rebased commit and the release recreated | `git describe --tags --abbrev=0` → `v1.30.0`; `check_release.py` agrees in 1.30.1 |
 
 ## 2. Blocked on the owner
 
