@@ -12,6 +12,7 @@ Stdlib only.
 
 from __future__ import annotations
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -41,6 +42,31 @@ def main() -> int:
     elif stated.group(1) != version:
         problems.append(f"the Version row says {stated.group(1)}, VERSION says {version}")
 
+    # The counts on the page must be the counts in docs/counts.json, which each
+    # suite writes and every run checks. A number written twice drifts.
+    counts_path = ROOT / "docs" / "counts.json"
+    if counts_path.exists():
+        counts = json.loads(counts_path.read_text(encoding="utf-8"))
+        rows = {
+            "Engine": "test-node",
+            "Round trips (writers vs readers)": "test-roundtrip",
+            "Reader fuzz": "test-fuzz",
+            "Browser (headless Chrome)": "browser-test",
+            "Interop (python both ways)": "test-interop"
+        }
+        for label, suite in rows.items():
+            line = re.search(rf"^\|\s*{re.escape(label)}\s*\|\s*([0-9,]+)", text, re.M)
+            if not line:
+                continue
+            stated = int(line.group(1).replace(",", ""))
+            actual = counts.get(suite, {}).get("passed")
+            if actual is None:
+                problems.append(f"docs/counts.json has no {suite} entry, so the {label} row cannot be checked")
+            elif stated != actual:
+                problems.append(f"STATUS.md says {label} = {stated}, docs/counts.json says {actual}")
+    else:
+        problems.append("docs/counts.json is missing — run a suite with --write-count")
+
     for required in ("https://drsamonline.github.io/smlz/", "PENDING.md", "test-node.js"):
         if required not in text:
             problems.append(f"STATUS.md no longer mentions {required}")
@@ -51,7 +77,7 @@ def main() -> int:
     if problems:
         print(f"\n{len(problems)} problem(s)")
         return 1
-    print("the status page agrees with the repository")
+    print("the status page agrees with the repository, including its counts")
     return 0
 
 

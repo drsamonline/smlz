@@ -11,6 +11,26 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.31.0 — 2026-11-30
+
+The last number that could drift: the counts on the status page.
+
+### Added
+
+- **Each suite records its own count** in `docs/counts.json`, and a run fails when
+  the file disagrees with it: "counts: docs/counts.json says test-node = 48, this
+  run has 49 — run with --write-count and commit the file".
+- **`check_status.py` compares `docs/STATUS.md` against that file**, so the page
+  cannot quote a number from twenty releases ago. The chain is: a suite knows its
+  own count, the file records it, the page is checked against the file.
+
+### Why
+
+Three places quote a test count: the badge, the status page and this changelog. The
+badge was made derived and checked in 1.6.0; the status page was not, and it is the
+page a reader opens first. Now the only place a count can be wrong is prose that no
+gate reads — and `check_docs.py` fails the build on that.
+
 ## 1.30.1 — 2026-11-30
 
 A rebase moved the commit; the tag stayed behind.

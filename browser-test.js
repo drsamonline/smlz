@@ -15,6 +15,7 @@ const http = require("http");
 const crypto = require("crypto");
 const { execFileSync } = require("child_process");
 const Archive = require("./archive.js");
+const counts = require("./tests/counts.js");
 const { AES256_ZIP, PIXEL_PNG } = require("./tests/fixtures.js");
 
 const ROOT = __dirname;
@@ -1223,6 +1224,7 @@ with zipfile.ZipFile("${path.join(FILES, "many.zip")}", "w", zipfile.ZIP_STORED)
   await browser.close();
   server.close();
   console.log("\n" + passed + " passed, " + failures.length + " failed");
+  counts.record("browser-test", passed, failures.length);
   if (failures.length) process.exit(1);
 })().catch(error => {
   console.error(error);

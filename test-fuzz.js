@@ -15,6 +15,7 @@
 
 const Archive = require("./archive.js");
 const Export = require("./vendor/export-kit.js");
+const counts = require("./tests/counts.js");
 
 let checked = 0;
 const problems = [];
@@ -160,6 +161,7 @@ async function main() {
   console.log(`  manifests: ${shapes.length} shapes judged`);
 
   console.log(`\n${checked} mutants judged, ${problems.length} problem(s)`);
+  counts.record("test-fuzz", checked, problems.length);
   problems.slice(0, 12).forEach(problem => console.log("  FAIL " + problem));
   if (problems.length) process.exit(1);
   console.log("every mutant either refused in words or returned data it could stand behind");

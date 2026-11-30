@@ -15,6 +15,7 @@
 const assert = require("assert");
 const Archive = require("./archive.js");
 const Export = require("./vendor/export-kit.js");
+const counts = require("./tests/counts.js");
 
 let passed = 0;
 const failures = [];
@@ -215,6 +216,7 @@ async function main() {
   });
 
   console.log(`\n${passed} passed, ${failures.length} failed`);
+  counts.record("test-roundtrip", passed, failures.length);
   if (failures.length) {
     failures.forEach(failure => console.log("  - " + failure));
     process.exit(1);

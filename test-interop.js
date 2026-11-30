@@ -16,6 +16,7 @@ const os = require("os");
 const path = require("path");
 const { execFileSync } = require("child_process");
 const Archive = require("./archive.js");
+const counts = require("./tests/counts.js");
 const Export = require("./vendor/export-kit.js");
 
 let passed = 0;
@@ -184,6 +185,7 @@ print(json.dumps(report))
   }
 
   console.log("\n" + passed + " passed, " + failures.length + " failed");
+  counts.record("test-interop", passed, failures.length);
   if (failures.length) process.exit(1);
 })().catch(error => {
   console.error(error);

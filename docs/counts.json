@@ -1,0 +1,22 @@
+{
+  "browser-test": {
+    "passed": 38,
+    "failed": 0
+  },
+  "test-fuzz": {
+    "passed": 1773,
+    "failed": 0
+  },
+  "test-interop": {
+    "passed": 6,
+    "failed": 0
+  },
+  "test-node": {
+    "passed": 48,
+    "failed": 0
+  },
+  "test-roundtrip": {
+    "passed": 13,
+    "failed": 0
+  }
+}

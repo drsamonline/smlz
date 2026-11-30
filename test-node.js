@@ -10,6 +10,7 @@
 
 const assert = require("assert");
 const Archive = require("./archive.js");
+const counts = require("./tests/counts.js");
 const Export = require("./vendor/export-kit.js");
 const { AES256_ZIP, AES128_ZIP, ZIPC_ZIP } = require("./tests/fixtures.js");
 const LIB = require("./lib.js");
@@ -666,5 +667,6 @@ function textOf(bytes) {
   });
 
   console.log("\n" + passed + " passed, " + failures.length + " failed");
+  counts.record("test-node", passed, failures.length);
   if (failures.length) process.exit(1);
 })();
