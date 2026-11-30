@@ -55,6 +55,8 @@ jobs:
         run: python3 tools/check_links.py --offline
       - name: The licence is stated consistently
         run: python3 tools/check_licence.py
+      - name: The code keeps the privacy policy it publishes
+        run: python3 tools/check_privacy.py
       - name: The status page agrees with the repository
         run: python3 tools/check_status.py
       - name: Every claim in the ledger resolves

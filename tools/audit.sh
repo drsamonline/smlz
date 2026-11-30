@@ -38,6 +38,7 @@ run "ledger claims"      python3 tools/check_ledger.py
 run "changelog"          python3 tools/check_changelog.py
 run "documents"          python3 tools/check_docs.py
 run "licence"             python3 tools/check_licence.py
+run "privacy"             python3 tools/check_privacy.py
 run "links (offline)"     python3 tools/check_links.py --offline
 run "shell budget"        python3 tools/check_budget.py
 run "syntax"              bash -c 'for f in archive.js app.js lib.js strings.js sw.js tools/bench.js browser-test.js test-interop.js test-node.js; do node --check "$f" || exit 1; done && echo "every script parses"'

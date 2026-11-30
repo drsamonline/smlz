@@ -11,6 +11,25 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.29.0 — 2026-11-30
+
+The privacy policy against the code that has to keep it.
+
+### Added
+
+- **`tools/check_privacy.py`**: no `fetch`, `XMLHttpRequest`, `WebSocket`,
+  `EventSource` or `sendBeacon` outside the service worker; no absolute URL in any
+  of them; no cookies, `sessionStorage` or IndexedDB anywhere; and every
+  `localStorage` key the code writes must be named in `PRIVACY.md`. It also checks
+  that `SECURITY.md` still says where to report a vulnerability.
+- In CI and in `tools/audit.sh`.
+
+### Fixed
+
+- **`PRIVACY.md` said "one preference: the theme".** The code stores three — the
+  theme, the language, and the last archive format — and the policy now names all
+  three keys, what each holds and why, and how to clear them.
+
 ## 1.28.0 — 2026-11-30
 
 The measurement document, and a hole in the gate that guards it.

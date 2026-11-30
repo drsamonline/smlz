@@ -4,7 +4,7 @@
 |---|---|
 | Repository | https://github.com/drsamonline/smlz |
 | This page, rendered | https://drsamonline.github.io/smlz/pending.html |
-| Version | 1.28.0 |
+| Version | 1.29.0 |
 | Owner | Dr Sohil Momin — sohilmomin2000@gmail.com |
 | Updated | 2026-11-29 |
 | Rule | A row is only in **Shipped** with a command or a commit behind it. Everything else is a claim, and claims live in the other sections. |
@@ -153,6 +153,8 @@
 | S136 | `pending.html` was committed stale in 1.27.0 — I staged the tree before regenerating the page — and CI caught it on the first run | rebuilt and committed in 1.27.1; `build_pending.py --check` passes in CI |
 | S137 | `docs/FINDINGS.md` is checked like the other documents — the files it names and the command it quotes | `python3 tools/check_docs.py` → 4 documents, 64 claims; fails on a planted stale script name |
 | S138 | The ratio gate now also compares row counts: a corpus entry added without re-running `--write` leaves the table short, and every committed row would still be within tolerance | `node tools/bench.js --check` → "the table has 5 row(s), the corpus has 6 — run --write" |
+| S139 | `tools/check_privacy.py` — the policy against the code: no network primitive outside the service worker, no absolute URLs, no cookies, no sessionStorage, no IndexedDB, and every storage key the code uses named in the policy | `python3 tools/check_privacy.py` → "the code keeps the policy it publishes"; fails on a planted `fetch` and a planted cookie |
+| S140 | `PRIVACY.md` said "one preference: the theme" while the code stored three — the policy now names all three keys and what each holds | the three keys, with a table and how to clear them |
 
 ## 2. Blocked on the owner
 

@@ -31,9 +31,17 @@ else about a file leaves the tab.
 
 ## What is stored on your device
 
-One preference: whether you chose the light or the dark theme. It is kept in this
-browser's local storage, on this device only. Clearing the site's stored data
-erases it.
+Three preferences, in this browser's local storage, on this device only. Nothing
+else, and none of it leaves the device:
+
+| Key | What it holds | Why |
+|---|---|---|
+| `smlz-theme` | `light` or `dark` | so the page opens in the theme you chose |
+| `smlz-lang` | `en`, `hi` or `gu` | so the page opens in the language you chose |
+| `smlz-prefs` | the last archive format, ZIP method and DEFLATE wrapper | so a returning reader does not choose again |
+
+Clearing the site's stored data erases all three, and the page goes back to the
+system theme and your browser's language.
 
 ## Links that leave the app
 
