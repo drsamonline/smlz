@@ -9,6 +9,7 @@
 "use strict";
 
 const assert = require("assert");
+const fs = require("fs");
 const Archive = require("./archive.js");
 const counts = require("./tests/counts.js");
 const Export = require("./vendor/export-kit.js");
@@ -657,6 +658,32 @@ function textOf(bytes) {
     assert.match(LIB.nextStep(unknown.reason), /really is the archive/);
     assert.strictEqual(LIB.nextStep("This is a ziptastic .dr stream. Its codecs live elsewhere."),
       "ziptastic decodes .dr streams; heavenzip runs a whole pipeline.");
+  });
+
+  await test("every language says the same things, and the page asks for real keys", () => {
+    /* strings.js wants a window; give it one and read the table back. */
+    const sandbox = { window: {} };
+    new Function("window", fs.readFileSync("./strings.js", "utf8"))(sandbox.window);
+    const table = sandbox.window.I18N.strings;
+    const english = Object.keys(table.en).sort();
+
+    for (const language of Object.keys(table)) {
+      const keys = Object.keys(table[language]).sort();
+      assert.deepStrictEqual(keys, english, `${language} has ${keys.length} keys, en has ${english.length}`);
+      for (const key of keys) {
+        assert.ok(String(table[language][key]).trim().length > 0, `${language}: ${key} is empty`);
+      }
+    }
+
+    /* A misspelt data-i18n shows the raw key to the reader. */
+    for (const page of ["index.html", "pending.html", "404.html"]) {
+      if (!fs.existsSync(page)) continue;
+      const html = fs.readFileSync(page, "utf8");
+      for (const [, key] of html.matchAll(/data-i18n="([^"]+)"/g)) {
+        assert.ok(english.indexOf(key) !== -1, `${page} asks for "${key}", which is not a string`);
+      }
+    }
+    assert.ok(english.length > 30, "the table has only " + english.length + " strings");
   });
 
   await test("human sizes read the way people say them", () => {

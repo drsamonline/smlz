@@ -1,11 +1,11 @@
 # STATUS — smlz, in one screen
 
-<!-- version: 1.31.0 -->
+<!-- version: 1.32.0 -->
 
 | Field | Value |
 |---|---|
 | Verify everything | `tools/audit.sh` — eleven gates, one verdict |
-| Version | 1.31.0 |
+| Version | 1.32.0 |
 | Live | https://drsamonline.github.io/smlz/ |
 | Ledger | [PENDING.md](../PENDING.md) · [as a page](../pending.html) |
 | Changes | [CHANGELOG.md](../CHANGELOG.md) |
@@ -32,7 +32,7 @@ no install, no server, no upload and no network after the page loads.
 
 | Suite | Checks | Command |
 |---|---|---|
-| Engine | 48 | `node test-node.js` |
+| Engine | 49 | `node test-node.js` |
 | Round trips (writers vs readers) | 13 properties | `node test-roundtrip.js` |
 | Reader fuzz | 1,773 mutants, including encrypted archives and manifests | `node test-fuzz.js` |
 | Browser (headless Chrome) | 38 | `node browser-test.js` |

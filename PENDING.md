@@ -4,7 +4,7 @@
 |---|---|
 | Repository | https://github.com/drsamonline/smlz |
 | This page, rendered | https://drsamonline.github.io/smlz/pending.html |
-| Version | 1.31.0 |
+| Version | 1.32.0 |
 | Owner | Dr Sohil Momin — sohilmomin2000@gmail.com |
 | Updated | 2026-11-29 |
 | Rule | A row is only in **Shipped** with a command or a commit behind it. Everything else is a claim, and claims live in the other sections. |
@@ -159,6 +159,8 @@
 | S142 | The security policy is checked against the code: its three size ceilings must equal the `MAX_*` constants, and the two defences it names must have a test behind them | `python3 tools/check_privacy.py` → "size ceilings: MAX_FILE=100 MB MAX_OUTPUT=250 MB MAX_TOTAL=300 MB"; fails when a limit is raised in code or a defence is dropped from the policy |
 | S143 | A rebase left the `v1.30.0` tag on a commit no longer reachable from `main`, so CI's release gate saw `v1.29.1` — the tag was deleted, re-pointed at the rebased commit and the release recreated | `git describe --tags --abbrev=0` → `v1.30.0`; `check_release.py` agrees in 1.30.1 |
 | S144 | Each suite records its count in `docs/counts.json`; a run fails when the file disagrees, and `check_status.py` fails when `docs/STATUS.md` disagrees with the file | `node test-node.js` → "counts: docs/counts.json says test-node = 48, this run has 49"; `check_status.py` → "STATUS.md says Engine = 46, docs/counts.json says 48" |
+| S145 | A test that the three languages carry the same keys, that none is empty, and that every `data-i18n` in every page names a real string | `test-node.js` "every language says the same things"; fails when a Gujarati string is removed or a page key is misspelt |
+| S146 | `index.html` asked for `data-i18n="DEFLATE wrapper"`, a key that did not exist — the label stayed English in Hindi and Gujarati | the key added in all three languages (`डीफ्लेट रैपर`, `ડીફ્લેટ રેપર`) |
 
 ## 2. Blocked on the owner
 

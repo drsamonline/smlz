@@ -22,6 +22,7 @@
     "or browse to choose": "or browse to choose",
     "Format": "Format",
     "ZIP method": "ZIP method",
+    "DEFLATE wrapper": "DEFLATE wrapper",
     "Deflate (compressed)": "Deflate (compressed)",
     "Store (no compression)": "Store (no compression)",
     "Your files": "Your files",
@@ -64,6 +65,7 @@
     "or browse to choose": "या चुनने के लिए ब्राउज़ करें",
     "Format": "फ़ॉर्मेट",
     "ZIP method": "ZIP विधि",
+    "DEFLATE wrapper": "डीफ्लेट रैपर",
     "Deflate (compressed)": "डिफ्लेट (कंप्रेस्ड)",
     "Store (no compression)": "स्टोर (बिना कंप्रेसन)",
     "Your files": "आपकी फ़ाइलें",
@@ -106,6 +108,7 @@
     "or browse to choose": "અથવા પસંદ કરવા માટે બ્રાઉઝ કરો",
     "Format": "ફોર્મેટ",
     "ZIP method": "ZIP પદ્ધતિ",
+    "DEFLATE wrapper": "ડીફ્લેટ રેપર",
     "Deflate (compressed)": "ડિફ્લેટ (કમ્પ્રેસ્ડ)",
     "Store (no compression)": "સ્ટોર (કોઈ કમ્પ્રેશન નહીં)",
     "Your files": "તમારી ફાઇલો",
@@ -182,6 +185,9 @@
   }
 
   root.I18N = {
+    /* The table itself, so a check can compare the languages and the page's keys
+       without parsing this file. */
+    strings: STRINGS,
     t: t,
     apply: apply,
     setLang: setLang,

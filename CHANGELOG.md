@@ -11,6 +11,23 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.32.0 — 2026-11-30
+
+The translations, checked against the page.
+
+### Added
+
+- **A test that the three languages carry the same keys**, that none of them is
+  empty, and that every `data-i18n` in every page names a string that exists. A
+  misspelt key shows the raw key to the reader; a missing one falls back to English
+  silently, which is the harder failure to notice.
+
+### Fixed
+
+- **`index.html` asked for `data-i18n="DEFLATE wrapper"`, a key that did not
+  exist.** The label stayed English in Hindi and Gujarati. The key is in all three
+  languages now: डीफ्लेट रैपर, ડીફ્લેટ રેપર.
+
 ## 1.31.0 — 2026-11-30
 
 The last number that could drift: the counts on the status page.
