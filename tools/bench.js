@@ -135,6 +135,13 @@ async function main() {
     });
 
     const problems = [];
+
+    /* A corpus entry added without re-running --write leaves the table short, and
+       every committed row would still be within tolerance. */
+    const liveRows = Object.keys(live).length;
+    if (liveRows !== rows.length) {
+      problems.push(`the table has ${rows.length} row(s), the corpus has ${liveRows} — run --write`);
+    }
     rows.forEach((line, index) => {
       const cells = line.split("|").map(cell => cell.trim());
       const name = cells[1];
@@ -148,7 +155,7 @@ async function main() {
 
     if (problems.length) {
       problems.forEach(problem => console.log("  FAIL " + problem));
-      console.log(`\n${problems.length} row(s) moved by more than ${TOLERANCE} points`);
+      console.log(`\n${problems.length} problem(s) between the table and the engine`);
       process.exit(1);
     }
     console.log(`every row is within ${TOLERANCE} points of the committed table`);

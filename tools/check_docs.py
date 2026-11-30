@@ -26,7 +26,9 @@ sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent))
 import docrefs  # noqa: E402
 
 ROOT = docrefs.ROOT
-DOCS = ["PROJECT_OVERVIEW.md", "AGENT_PROMPT.md", "README.md"]
+DOCS = ["PROJECT_OVERVIEW.md", "AGENT_PROMPT.md", "README.md", "docs/FINDINGS.md"]
+# Documents whose numbers are their subject; the ratio gate checks those.
+PROSE = ["PROJECT_OVERVIEW.md", "AGENT_PROMPT.md", "README.md"]
 NAV = re.compile(r"<!--\s*fleet-nav:start\s*-->(.*?)<!--\s*fleet-nav:end\s*-->", re.S)
 NAV_LINK = re.compile(r'href\s*=\s*"https://drsamonline\.github\.io/([^/"]+)/?"', re.I)
 
@@ -72,7 +74,7 @@ def main() -> int:
     # A count written into prose drifts the moment a test is added. The badge is
     # derived from a run and docs/STATUS.md is checked; prose says neither.
     count = re.compile(r"\b\d+ (?:checks|passed|properties|mutants)\b")
-    for name in DOCS:
+    for name in PROSE:
         path = ROOT / name
         if not path.exists():
             continue

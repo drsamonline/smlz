@@ -61,8 +61,14 @@ def path_exists(token: str) -> bool:
     return False
 
 
+EXTENSION = re.compile(r"^\.[a-z0-9]+$", re.I)
+
+
 def looks_like_path(token: str) -> bool:
     if token.startswith(("node ", "python3 ", "npx ", "http", "smlz-")):
+        return False
+    # `.zip` is an extension being talked about, not a file being named.
+    if EXTENSION.match(token):
         return False
     if any(char in token for char in "*<>") or " " in token:
         return False

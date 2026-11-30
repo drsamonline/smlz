@@ -11,6 +11,25 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.28.0 — 2026-11-30
+
+The measurement document, and a hole in the gate that guards it.
+
+### Added
+
+- **`docs/FINDINGS.md` is checked** like the other documents: the files it names
+  must exist, and the command it quotes must name a real script. It is exempt from
+  the no-counts rule, because numbers are its subject — the ratio gate checks those.
+- **The ratio gate compares row counts.** A corpus entry added without re-running
+  `--write` used to leave the table short while every committed row stayed within
+  tolerance: the gate would pass on a table that no longer described the corpus. It
+  now says "the table has 5 row(s), the corpus has 6 — run --write".
+
+### Fixed in the checker
+
+`.zip`, `.png` and `.gz` were read as file names — an extension being talked about
+is not a file being named.
+
 ## 1.27.1 — 2026-11-30
 
 The gate caught my own slip, within the hour.
