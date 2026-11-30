@@ -1,11 +1,11 @@
 # STATUS — smlz, in one screen
 
-<!-- version: 1.34.2 -->
+<!-- version: 1.34.3 -->
 
 | Field | Value |
 |---|---|
 | Verify everything | `tools/audit.sh` — eleven gates, one verdict |
-| Version | 1.34.2 |
+| Version | 1.34.3 |
 | Live | https://drsamonline.github.io/smlz/ |
 | Ledger | [PENDING.md](../PENDING.md) · [as a page](../pending.html) |
 | Changes | [CHANGELOG.md](../CHANGELOG.md) |

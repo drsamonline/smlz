@@ -39,7 +39,7 @@ reads it, and links there.
 | Format | Read by | How |
 |---|---|---|
 | ZIP, TAR, TAR.GZ, GZIP, DEFLATE | **smlz** | the platform's own codec, no binary |
-| `.dr` (CHCE) | **ziptastic**, and **a2z** in a browser | the engine's own format; a2z decodes it through ziptastic's WebAssembly build, on demand |
+| `.dr` (CHCE) | **ziptastic**, and **a2z** in a browser | the engine's own format; ziptastic v1.5.0 compiles to WebAssembly and a2z vendors that build, fetching it only when asked — a decoded `.dr` is verified block by block |
 | `.tar.xz`, `.tar.bz2`, `.tar.zst` | **kosh** | extracts them with Python's own decoders |
 | 7z, RAR, CAB, XAR, cpio, LZH, ISO | **kosh** inspects; the upstream tool extracts | 7-Zip, unrar and friends do the decoding |
 | bare `.xz`, `.bz2`, `.zst`, `.lz4`, LZMA | the upstream program | `xz`, `bzip2`, `zstd`, `lz4` |
@@ -50,8 +50,8 @@ first draft of this table did exactly that — corrected in 1.34.1.
 
 ### Why there is no WebAssembly here
 
-ziptastic's WebAssembly build is the right place for codecs, and it is the wrong
-place to put them twice. A `.wasm` file in smlz would mean a binary in a page whose
+ziptastic's WebAssembly build — shipped in v1.5.0 — is the right place for codecs,
+and it is the wrong place to put them twice. A `.wasm` file in smlz would mean a binary in a page whose
 promise is that it is one readable file, a shell budget that no longer fits, and a
 second, slower answer to a question ziptastic already answers. When that build
 lands, the browser front door for it is **a2z**, which is the member that hosts

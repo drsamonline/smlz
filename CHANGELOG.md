@@ -11,6 +11,26 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.34.3 — 2026-11-30
+
+The page was already out of date, because the thing it described had shipped.
+
+### Fixed
+
+- **`docs/FLEET.md` said ziptastic's WebAssembly build was still to land.** It
+  shipped in ziptastic 1.5.0 — `wasm32` with a C ABI over buffers — and a2z vendored
+  it as phase-8: 2.1 MB of wasm and 58 KB of glue, fetched only when someone asks to
+  decode a `.dr`, with every block verified against the engine's own SHA-256.
+- The page and this repository's overview say that now, and the review line names
+  the versions it was checked against.
+
+### Worth saying
+
+Documentation written from the fleet's shape rather than from the members' current
+state is wrong within hours, and was wrong twice here: the handoff table in 1.34.0
+and the "still to land" line in 1.34.2. Both came from reading intent instead of
+reading the changelog.
+
 ## 1.34.2 — 2026-11-30
 
 The fleet's boundaries, written down once.
