@@ -89,9 +89,12 @@ async function main() {
   console.log("SMLZ reader fuzz — truncated, flipped and zeroed archives");
 
   for (const [format, bytes] of Object.entries(corpus)) {
-    /* 1. truncate at every 16-byte boundary, plus the awkward last few. */
+    /* 1. truncate at a fixed 24 fractions of the file, plus the awkward last few.
+       Fixed, not one per 16 bytes: a gzip stream's length depends on the zlib build,
+       so a byte-stepped cut count differs between machines and the recorded total
+       would be right nowhere. 24 cuts is 24 cuts whatever the file weighs. */
     const cuts = new Set();
-    for (let at = 0; at < bytes.length; at += 16) cuts.add(at);
+    for (let i = 1; i <= 24; i++) cuts.add(Math.floor((bytes.length * i) / 25));
     [1, 2, 3, 4, bytes.length - 1, bytes.length - 2, bytes.length - 10].forEach(at => {
       if (at > 0 && at < bytes.length) cuts.add(at);
     });
@@ -126,7 +129,8 @@ async function main() {
       mutant[at] ^= 1 << (random() % 8);
       await judge(mutant, `${label} flipped byte at ${at}`, "correct horse");
     }
-    for (let at = 0; at < bytes.length; at += 16) {
+    for (let i = 1; i <= 24; i++) {
+      const at = Math.floor((bytes.length * i) / 25);
       await judge(bytes.slice(0, at), `${label} truncated to ${at}`, "correct horse");
     }
     console.log(`  ${label}: ${bytes.length} bytes, ${checked} mutants judged so far`);

@@ -4,7 +4,7 @@
     "failed": 0
   },
   "test-fuzz": {
-    "passed": 1773,
+    "passed": 1614,
     "failed": 0
   },
   "test-interop": {

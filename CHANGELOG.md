@@ -11,6 +11,20 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.33.1 — 2026-11-30
+
+A count that depended on the machine.
+
+### Fixed
+
+- **The fuzz's total varied between machines.** It truncated the file every 16
+  bytes, so the number of mutants followed the *length of a gzip stream* — which
+  depends on the zlib build. CI judged 1,772 where this laptop judged 1,773, and
+  last release's count gate failed on a difference that meant nothing.
+- Truncation is now 24 fixed fractions of each file, so the total is **1,614** on
+  any machine. A gate that fails for a reason nobody can act on is worse than no
+  gate, and this one was mine.
+
 ## 1.33.0 — 2026-11-30
 
 The coverage floor reaches the second file.
@@ -380,7 +394,7 @@ The fuzz reaches the parts it was skipping.
 
 ### Total
 
-1,773 mutants judged, 0 problems.
+1,614 mutants judged, 0 problems.
 
 ## 1.19.0 — 2026-11-29
 
