@@ -11,6 +11,23 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.29.1 — 2026-11-30
+
+The same mistake twice in two turns, and the same gate catching it.
+
+### Fixed
+
+- **1.29.0 shipped the checker without its last fix.** I patched
+  `check_privacy.py` to read a page's inline scripts instead of its prose, ran it,
+  then committed without staging the patch — so CI ran the old file and failed on
+  the ledger page quoting the word `localStorage`.
+
+### What changed in how I do this
+
+Stage, then read back what is staged, then commit. Twice now a fix has been written
+and not committed, and twice the gate has said so within minutes; that is the gates
+working, and it is also me being careless with the order.
+
 ## 1.29.0 — 2026-11-30
 
 The privacy policy against the code that has to keep it.

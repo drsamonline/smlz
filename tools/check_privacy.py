@@ -69,10 +69,18 @@ def main() -> int:
             if variable in constants:
                 keys.add(constants[variable])
 
+    # A page's own code matters, not its prose: the ledger page quotes the word
+    # "localStorage" when it describes this work, and that is not a call.
+    INLINE = re.compile(r"<script\b[^>]*>(.*?)</script>", re.S | re.I)
     for page in PAGES:
         path = ROOT / page
-        if path.exists() and STORAGE.search(path.read_text(encoding="utf-8")):
-            problems.append(f"{page}: uses a storage API the policy does not allow")
+        if not path.exists():
+            continue
+        for block in INLINE.findall(path.read_text(encoding="utf-8")):
+            if STORAGE.search(block):
+                problems.append(f"{page}: its inline script uses a storage API the policy does not allow")
+            if NETWORK.search(block) or ABSOLUTE.search(block):
+                problems.append(f"{page}: its inline script reaches the network")
 
     # Every key the code writes must be covered by the policy.
     for key in sorted(keys):

@@ -4,7 +4,7 @@
 |---|---|
 | Repository | https://github.com/drsamonline/smlz |
 | This page, rendered | https://drsamonline.github.io/smlz/pending.html |
-| Version | 1.29.0 |
+| Version | 1.29.1 |
 | Owner | Dr Sohil Momin — sohilmomin2000@gmail.com |
 | Updated | 2026-11-29 |
 | Rule | A row is only in **Shipped** with a command or a commit behind it. Everything else is a claim, and claims live in the other sections. |
@@ -155,6 +155,7 @@
 | S138 | The ratio gate now also compares row counts: a corpus entry added without re-running `--write` leaves the table short, and every committed row would still be within tolerance | `node tools/bench.js --check` → "the table has 5 row(s), the corpus has 6 — run --write" |
 | S139 | `tools/check_privacy.py` — the policy against the code: no network primitive outside the service worker, no absolute URLs, no cookies, no sessionStorage, no IndexedDB, and every storage key the code uses named in the policy | `python3 tools/check_privacy.py` → "the code keeps the policy it publishes"; fails on a planted `fetch` and a planted cookie |
 | S140 | `PRIVACY.md` said "one preference: the theme" while the code stored three — the policy now names all three keys and what each holds | the three keys, with a table and how to clear them |
+| S141 | 1.29.0 was committed without the page-scoping fix — I patched the checker after staging, again — and CI caught it on the first run | fixed in 1.29.1; the committed file is checked with `git show HEAD:` before the push |
 
 ## 2. Blocked on the owner
 
