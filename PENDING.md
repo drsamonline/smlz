@@ -4,9 +4,9 @@
 |---|---|
 | Repository | https://github.com/drsamonline/smlz |
 | This page, rendered | https://drsamonline.github.io/smlz/pending.html |
-| Version | 1.34.3 |
+| Version | 1.34.4 |
 | Owner | Dr Sohil Momin — sohilmomin2000@gmail.com |
-| Updated | 2026-11-29 |
+| Updated | 2026-11-30 |
 | Rule | A row is only in **Shipped** with a command or a commit behind it. Everything else is a claim, and claims live in the other sections. |
 | Checked | The **Evidence** column is machine-checked by `tools/check_ledger.py` in CI: commits must exist, files must exist, commands must name real scripts, quoted test names must appear in the test files. Put the checkable claim there, not in the What column. |
 | Translated | the app's own chrome, 40 strings, in Hindi and Gujarati. Not translated: engine messages that name a method or an offset, and the format reference table — a spec table is read with the format names in it. |
@@ -173,6 +173,7 @@
 | S156 | Each member now says what arrives from smlz: ziptastic and a2z in their `PROJECT_OVERVIEW.md`, kosh likewise, HCS and heavenzip in theirs, lexora in its `README.md`, and the hub's CHCE section | commits `d345e99` (ziptastic), `adbf483` (a2z), `9567d4f` (kosh), `b6a9c03` (HCS), `edafd64` (heavenzip), `b6b2b51` (lexora), `de7e999` (hub) |
 | S157 | The canonical page states the correction plainly: ziptastic is not a 7z or XZ reader, and the table that said so was smlz 1.34.0, corrected in 1.34.1 | `docs/FLEET.md`, "ziptastic is not a 7z reader" |
 | S158 | ziptastic 1.5.0 shipped its WebAssembly build and a2z vendored it (2.1 MB wasm, 58 KB glue) — the canonical page said the build was still to land, and now says what shipped | `docs/FLEET.md` in compfactory, `dbfbd98`; `PROJECT_OVERVIEW.md` here |
+| S159 | `docs/STATE.md` — a resumable snapshot: where it is, what it does, the counts, what is left, the five open decisions, how to resume, and the last five faults with the gate that now catches each | `docs/STATE.md`; `check_docs.py` resolves its file names and `check_status.py` compares its counts |
 
 ## 2. Blocked on the owner
 

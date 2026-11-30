@@ -11,6 +11,20 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.34.4 — 2026-11-30
+
+A snapshot that can be read cold.
+
+### Added
+
+- **`docs/STATE.md`** — the repository's state in one page, written for someone with
+  no memory of how it got here: where it is, what it does and what is asserted, the
+  counts and the command that produces each, what is left, the five decisions the
+  owner has not taken, how to resume, the three rules this repository is built on,
+  and the last five faults with the gate that now catches each.
+- It is checked like the other documents: `check_docs.py` resolves every file it
+  names, and `check_status.py` compares its counts against `docs/counts.json`.
+
 ## 1.34.3 — 2026-11-30
 
 The page was already out of date, because the thing it described had shipped.

@@ -26,9 +26,9 @@ sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent))
 import docrefs  # noqa: E402
 
 ROOT = docrefs.ROOT
-DOCS = ["PROJECT_OVERVIEW.md", "AGENT_PROMPT.md", "README.md", "docs/FINDINGS.md"]
+DOCS = ["PROJECT_OVERVIEW.md", "AGENT_PROMPT.md", "README.md", "docs/FINDINGS.md", "docs/STATE.md"]
 # Documents whose numbers are their subject; the ratio gate checks those.
-PROSE = ["PROJECT_OVERVIEW.md", "AGENT_PROMPT.md", "README.md"]
+PROSE = ["PROJECT_OVERVIEW.md", "AGENT_PROMPT.md", "README.md"]   # not FINDINGS.md or STATE.md
 NAV = re.compile(r"<!--\s*fleet-nav:start\s*-->(.*?)<!--\s*fleet-nav:end\s*-->", re.S)
 NAV_LINK = re.compile(r'href\s*=\s*"https://drsamonline\.github\.io/([^/"]+)/?"', re.I)
 

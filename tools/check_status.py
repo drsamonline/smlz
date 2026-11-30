@@ -67,6 +67,21 @@ def main() -> int:
     else:
         problems.append("docs/counts.json is missing — run a suite with --write-count")
 
+    # The snapshot quotes the same counts; it must not drift either.
+    state = ROOT / "docs" / "STATE.md"
+    if state.exists() and counts_path.exists():
+        counts = json.loads(counts_path.read_text(encoding="utf-8"))
+        for suite, label in (("test-node", "Engine"), ("test-roundtrip", "Writers against readers"),
+                             ("test-fuzz", "Readers against damage"), ("browser-test", "Headless Chromium"),
+                             ("test-interop", "Interop with python")):
+            line = re.search(rf"^\|\s*{re.escape(label)}\s*\|\s*([0-9,]+)", state.read_text(encoding="utf-8"), re.M)
+            if not line:
+                continue
+            stated = int(line.group(1).replace(",", ""))
+            actual = counts.get(suite, {}).get("passed")
+            if actual is not None and stated != actual:
+                problems.append(f"docs/STATE.md says {label} = {stated}, docs/counts.json says {actual}")
+
     for required in ("https://drsamonline.github.io/smlz/", "PENDING.md", "test-node.js"):
         if required not in text:
             problems.append(f"STATUS.md no longer mentions {required}")
