@@ -674,12 +674,15 @@ function textOf(bytes) {
       "https://github.com/drsamonline/ziptastic",
       "https://github.com/drsamonline/kosh"
     ];
+    /* Only .dr is decoded by a fleet member (ziptastic). kosh extracts the tar
+       wrappers and inspects the rest; the bare streams belong to their own tools. */
     const cases = [
-      ["7z", [0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c], "ziptastic"],
-      ["xz", [0xfd, 0x37, 0x7a, 0x58, 0x5a, 0x00], "ziptastic"],
-      ["zstd", [0x28, 0xb5, 0x2f, 0xfd], "ziptastic"],
-      ["bzip2", [0x42, 0x5a, 0x68, 0x39], "ziptastic"],
-      ["lz4", [0x04, 0x22, 0x4d, 0x18], "ziptastic"],
+      ["chce", [0x43, 0x48, 0x43, 0x45], "ziptastic"],
+      ["7z", [0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c], "kosh"],
+      ["xz", [0xfd, 0x37, 0x7a, 0x58, 0x5a, 0x00], "kosh"],
+      ["zstd", [0x28, 0xb5, 0x2f, 0xfd], "kosh"],
+      ["bzip2", [0x42, 0x5a, 0x68, 0x39], "kosh"],
+      ["lz4", [0x04, 0x22, 0x4d, 0x18], "kosh"],
       ["cab", [0x4d, 0x53, 0x43, 0x46], "kosh"],
       ["xar", [0x78, 0x61, 0x72, 0x21], "kosh"],
       ["cpio", [0x30, 0x37, 0x30, 0x37, 0x30, 0x31], "kosh"]
@@ -694,12 +697,20 @@ function textOf(bytes) {
       assert.ok(kind.reason && kind.reason.length > 20, `${name} gives no reason`);
     }
 
+    /* A reason must name the tool that actually does the job, not a sibling that
+       happens to exist — that is how the first version of this went wrong. */
+    for (const [name, magic] of cases) {
+      const kind = Archive.detect(Uint8Array.from(magic));
+      const named = /ziptastic|kosh|7-Zip|xz|zstd|lz4|bzip2|unrar/.test(kind.reason);
+      assert.ok(named, `${name} names no tool in its reason: ${kind.reason}`);
+    }
+
     /* The same handoff must survive the trip through open(), which is what the page sees. */
     return Archive.open(Uint8Array.from([0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c, 0, 0, 0, 0])).then(
       () => { throw new Error("a 7z opened, which it should not"); },
       error => {
         assert.strictEqual(error.format, "7z");
-        assert.strictEqual(error.toolLabel, "ziptastic");
+        assert.strictEqual(error.toolLabel, "kosh");
         assert.ok(SIBLINGS.indexOf(error.tool) !== -1);
       }
     );

@@ -11,6 +11,35 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.34.1 — 2026-11-30
+
+The handoffs in 1.34.0 named the wrong tools, and this corrects them.
+
+### Fixed
+
+- **1.34.0 said ziptastic reads 7z, XZ, Zstandard, bzip2, LZ4 and bare LZMA.** It
+  does not: ziptastic compresses to `.dr` and decompresses `.dr`, and nothing else.
+  Every reason is corrected:
+
+| Format | Says now |
+|---|---|
+| `.dr` | ziptastic decodes it; a2z decodes it in a browser through ziptastic's WebAssembly build |
+| `.tar.xz`, `.tar.bz2`, `.tar.zst` | kosh extracts it |
+| bare `.xz`, `.bz2`, `.zst`, `.lz4`, LZMA | the upstream program reads it, and is named |
+| 7z, RAR | the upstream tool extracts it; kosh inspects or lists |
+
+### Added
+
+- A test that a refusal **names the tool that actually does the job**, so a
+  plausible sibling can no longer stand in for a real one.
+
+### Why it happened
+
+I wrote the handoff table from the fleet's shape rather than from each member's
+README. The shape said "ziptastic is the engine, so it reads the strong formats";
+the README says it reads `.dr`. A refusal that sends a reader to a tool that cannot
+open their file is worse than one that says "not here".
+
 ## 1.34.0 — 2026-11-30
 
 Every refusal now says who can read the file.

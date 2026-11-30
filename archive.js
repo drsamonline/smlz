@@ -127,7 +127,10 @@
 
   /* The container is named by its bytes. The extension is a hint, never proof. */
   /* The siblings a refusal can point at. SMLZ carries no binary decoders, so a
-     format it cannot read is not a dead end: it says which product reads it. */
+     format it cannot read is not a dead end: it names what does read it, and says
+     which of those is a fleet member. ziptastic decodes .dr and nothing else;
+     kosh extracts .tar.xz, .tar.bz2 and .tar.zst and inspects the rest; the bare
+     streams belong to their own upstream programs. */
   var TOOL_ZIPTASTIC = "https://github.com/drsamonline/ziptastic";
   var TOOL_KOSH = "https://github.com/drsamonline/kosh";
 
@@ -148,21 +151,21 @@
         format: "chce",
         label: "CHCE stream (ziptastic)",
         decodable: false,
-        reason: "This is a ziptastic .dr stream. Its codecs (rANS, BWT, PPMd, LZMA2) live in ziptastic — the native binary today, and its WebAssembly build as that lands.",
+        reason: "This is a ziptastic .dr stream. Its codecs (rANS, BWT, PPMd, LZMA2) live in ziptastic, and a2z decodes a .dr in a browser through ziptastic's WebAssembly build.",
         tool: TOOL_ZIPTASTIC,
         toolLabel: "ziptastic"
       };
     }
-    if (startsWith(b, [0x28, 0xb5, 0x2f, 0xfd])) return { format: "zstd", label: "Zstandard", decodable: false, reason: "SMLZ carries no binary decoders. ziptastic reads Zstandard, natively and — as its WebAssembly build lands — in a tab.", tool: TOOL_ZIPTASTIC, toolLabel: "ziptastic" };
-    if (startsWith(b, [0xfd, 0x37, 0x7a, 0x58, 0x5a, 0x00])) return { format: "xz", label: "XZ", decodable: false, reason: "XZ needs an LZMA2 decoder, which SMLZ does not carry. ziptastic has one.", tool: TOOL_ZIPTASTIC, toolLabel: "ziptastic" };
-    if (startsWith(b, [0x42, 0x5a, 0x68])) return { format: "bzip2", label: "bzip2", decodable: false, reason: "bzip2 needs a Huffman-stage decoder SMLZ does not carry. ziptastic reads it.", tool: TOOL_ZIPTASTIC, toolLabel: "ziptastic" };
-    if (startsWith(b, [0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c])) return { format: "7z", label: "7-Zip", decodable: false, reason: "7-Zip is a container of LZMA and BCJ filters, and SMLZ carries neither. ziptastic reads 7-Zip.", tool: TOOL_ZIPTASTIC, toolLabel: "ziptastic" };
+    if (startsWith(b, [0x28, 0xb5, 0x2f, 0xfd])) return { format: "zstd", label: "Zstandard", decodable: false, reason: "Zstandard needs a decoder SMLZ does not carry. kosh extracts a .tar.zst; a bare .zst stream needs the zstd program.", tool: TOOL_KOSH, toolLabel: "kosh" };
+    if (startsWith(b, [0xfd, 0x37, 0x7a, 0x58, 0x5a, 0x00])) return { format: "xz", label: "XZ", decodable: false, reason: "XZ needs an LZMA2 decoder, which SMLZ does not carry. kosh extracts a .tar.xz; a bare .xz stream needs the xz program.", tool: TOOL_KOSH, toolLabel: "kosh" };
+    if (startsWith(b, [0x42, 0x5a, 0x68])) return { format: "bzip2", label: "bzip2", decodable: false, reason: "bzip2 needs a Huffman-stage decoder SMLZ does not carry. kosh extracts a .tar.bz2; a bare .bz2 stream needs the bzip2 program.", tool: TOOL_KOSH, toolLabel: "kosh" };
+    if (startsWith(b, [0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c])) return { format: "7z", label: "7-Zip", decodable: false, reason: "7-Zip holds LZMA and BCJ filters, and SMLZ carries neither. 7-Zip itself extracts this; kosh will inspect it without unpacking.", tool: TOOL_KOSH, toolLabel: "kosh" };
     if (startsWith(b, [0x52, 0x61, 0x72, 0x21, 0x1a, 0x07])) return { format: "rar", label: "RAR", decodable: false, reason: "RAR's compression is proprietary; unrar is the only extractor, and neither SMLZ nor kosh carries it. kosh can still list the members.", tool: TOOL_KOSH, toolLabel: "kosh" };
     if (startsWith(b, [0x04, 0x22, 0x4d, 0x18])) {
-      return { format: "lz4", label: "LZ4 frame", decodable: false, reason: "LZ4 is a speed-first codec SMLZ does not carry. ziptastic reads it.", tool: TOOL_ZIPTASTIC, toolLabel: "ziptastic" };
+      return { format: "lz4", label: "LZ4 frame", decodable: false, reason: "LZ4 is a speed-first codec SMLZ does not carry. The lz4 program reads it; kosh will identify it.", tool: TOOL_KOSH, toolLabel: "kosh" };
     }
     if (b.length >= 13 && b[0] === 0x5d && b[1] === 0x00 && b[2] === 0x00 && u64(b, 5) > 0) {
-      return { format: "lzma", label: "LZMA (alone)", decodable: false, reason: "This is a bare LZMA stream, which SMLZ does not carry. ziptastic reads it.", tool: TOOL_ZIPTASTIC, toolLabel: "ziptastic" };
+      return { format: "lzma", label: "LZMA (alone)", decodable: false, reason: "This is a bare LZMA stream, which SMLZ does not carry. The xz program reads it; kosh will identify it.", tool: TOOL_KOSH, toolLabel: "kosh" };
     }
     if (startsWith(b, [0x4d, 0x53, 0x43, 0x46])) return { format: "cab", label: "Microsoft Cabinet", decodable: false, reason: "CAB needs Microsoft's LZX/MSZIP decoder; kosh opens it.", tool: TOOL_KOSH, toolLabel: "kosh" };
     if (startsWith(b, [0x21, 0x3c, 0x61, 0x72, 0x63, 0x68, 0x3e, 0x0a])) return { format: "ar", label: "ar archive (.deb)", decodable: false, reason: "ar is a container of members, not a compressed archive. kosh reads it.", tool: TOOL_KOSH, toolLabel: "kosh" };

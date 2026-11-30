@@ -1163,7 +1163,7 @@ with zipfile.ZipFile("${path.join(FILES, "many.zip")}", "w", zipfile.ZIP_STORED)
     }
   });
 
-  await check("a 7z file says ziptastic reads it, and links there", async () => {
+  await check("a 7z file says 7-Zip extracts it and kosh inspects it", async () => {
     await settle(page);
     /* A real 7z signature, then nothing: the refusal must come before any parse. */
     const file = path.join(FILES, "thing.7z");
@@ -1185,15 +1185,16 @@ with zipfile.ZipFile("${path.join(FILES, "many.zip")}", "w", zipfile.ZIP_STORED)
     });
 
     if (!/7-Zip/.test(said.text)) throw new Error("the message does not name the format: " + said.text);
-    if (!/ziptastic/.test(said.text)) throw new Error("the message does not say who reads it: " + said.text);
-    if (!/github\.com\/drsamonline\/ziptastic/.test(said.href)) throw new Error("the link goes to: " + said.href);
-    if (said.label !== "Open ziptastic") throw new Error("the link says: " + said.label);
+    if (!/7-Zip itself extracts this/.test(said.text)) throw new Error("the message does not say who extracts it: " + said.text);
+    if (!/kosh/.test(said.text)) throw new Error("the message does not say who inspects it: " + said.text);
+    if (!/github\.com\/drsamonline\/kosh/.test(said.href)) throw new Error("the link goes to: " + said.href);
+    if (said.label !== "Open kosh") throw new Error("the link says: " + said.label);
   });
 
-  await check("a cab file points at kosh, not ziptastic", async () => {
+  await check("a .dr stream points at ziptastic, which decodes it", async () => {
     await settle(page);
-    const file = path.join(FILES, "thing.cab");
-    fs.writeFileSync(file, Buffer.from([0x4d, 0x53, 0x43, 0x46, 0, 0, 0, 0]));
+    const file = path.join(FILES, "thing.dr");
+    fs.writeFileSync(file, Buffer.from([0x43, 0x48, 0x43, 0x45, 1, 5, 0, 0, 0, 0, 0, 0]));
 
     await page.click("#extractMode");
     const input = await page.$("#fileInput");
@@ -1204,8 +1205,8 @@ with zipfile.ZipFile("${path.join(FILES, "many.zip")}", "w", zipfile.ZIP_STORED)
       const link = document.getElementById("message").querySelector("a");
       return { label: link ? link.textContent.trim() : "", href: link ? link.getAttribute("href") : "" };
     });
-    if (said.label !== "Open kosh") throw new Error("the link says: " + said.label);
-    if (!/drsamonline\/kosh/.test(said.href)) throw new Error("the link goes to: " + said.href);
+    if (said.label !== "Open ziptastic") throw new Error("the link says: " + said.label);
+    if (!/drsamonline\/ziptastic/.test(said.href)) throw new Error("the link goes to: " + said.href);
   });
 
   await check("a file that is not an archive is refused in words", async () => {

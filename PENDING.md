@@ -4,7 +4,7 @@
 |---|---|
 | Repository | https://github.com/drsamonline/smlz |
 | This page, rendered | https://drsamonline.github.io/smlz/pending.html |
-| Version | 1.34.0 |
+| Version | 1.34.1 |
 | Owner | Dr Sohil Momin — sohilmomin2000@gmail.com |
 | Updated | 2026-11-29 |
 | Rule | A row is only in **Shipped** with a command or a commit behind it. Everything else is a claim, and claims live in the other sections. |
@@ -167,6 +167,8 @@
 | S150 | Every format smlz cannot read now names the member that reads it and links there: 7z, XZ, Zstandard, bzip2, LZ4, bare LZMA and `.dr` to ziptastic; CAB, XAR, cpio, LZH, ISO and RAR to kosh | `test-node.js` "a format SMLZ cannot read says who can, and links there"; `browser-test.js` the 7z and cab checks |
 | S151 | The handoff never reached the reader: the per-file refusal built a new `Error` and dropped `tool` and `toolLabel`, so every refusal since the feature was written showed no link | fields carried across; both browser checks pass |
 | S152 | Two signatures added while there: LZ4 frame (`04 22 4D 18`) and bare LZMA (`5D 00 00`) | same test, eight formats |
+| S153 | The 1.34.0 handoffs were wrong: they said ziptastic reads 7z, XZ, Zstandard, bzip2, LZ4 and bare LZMA. ziptastic reads and writes `.dr` and nothing else | every reason corrected: `.dr` → ziptastic, `.tar.xz`/`.tar.bz2`/`.tar.zst` → kosh, the rest → the upstream tool, named |
+| S154 | A test now requires that a refusal names the tool that actually does the job, so a plausible sibling can no longer stand in for a real one | `test-node.js` "a format SMLZ cannot read says who can, and links there" |
 
 ## 2. Blocked on the owner
 

@@ -39,8 +39,14 @@ reads it, and links there.
 | Format | Read by | How |
 |---|---|---|
 | ZIP, TAR, TAR.GZ, GZIP, DEFLATE | **smlz** | the platform's own codec, no binary |
-| 7z, XZ, Zstandard, bzip2, LZ4, bare LZMA, `.dr` | **ziptastic** | the native binary today; its WebAssembly build is what will make these readable in a tab |
-| CAB, XAR, cpio, LZH, ISO, RAR (listing) | **kosh** | the local workbench |
+| `.dr` (CHCE) | **ziptastic**, and **a2z** in a browser | the engine's own format; a2z decodes it through ziptastic's WebAssembly build, on demand |
+| `.tar.xz`, `.tar.bz2`, `.tar.zst` | **kosh** | extracts them with Python's own decoders |
+| 7z, RAR, CAB, XAR, cpio, LZH, ISO | **kosh** inspects; the upstream tool extracts | 7-Zip, unrar and friends do the decoding |
+| bare `.xz`, `.bz2`, `.zst`, `.lz4`, LZMA | the upstream program | `xz`, `bzip2`, `zstd`, `lz4` |
+
+ziptastic is not a 7z or XZ reader: it compresses to `.dr` and decompresses `.dr`.
+Saying otherwise in a refusal message would be a lie a reader could act on, and the
+first draft of this table did exactly that — corrected in 1.34.1.
 
 ### Why there is no WebAssembly here
 
