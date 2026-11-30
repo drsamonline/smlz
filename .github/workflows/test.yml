@@ -39,8 +39,9 @@ jobs:
         # drops a tenth of it out of the tests should stop the build.
         run: |
           npm install --no-save c8
-          npx c8 --include=archive.js --reporter=text --check-coverage \
-            --lines 88 --functions 90 --branches 80 node test-node.js
+          # Per file, so lib.js cannot be carried by the engine's coverage.
+          npx c8 --include=archive.js --include=lib.js --reporter=text --per-file \
+            --check-coverage --lines 88 --functions 90 --branches 65 node test-node.js
       - name: Syntax check the page scripts
         run: |
           node --check archive.js

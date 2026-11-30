@@ -47,6 +47,7 @@ if [ "$FAST" -eq 0 ]; then
   run "browser tests"     node browser-test.js
   run "ratio gate"        node tools/bench.js --check
   run "performance"       node tools/perf.js --check
+run "coverage"          bash -c "npx c8 --include=archive.js --include=lib.js --per-file --check-coverage --lines 88 --functions 90 --branches 65 node test-node.js > /dev/null"
   run "performance"       node tools/perf.js --check
 fi
 

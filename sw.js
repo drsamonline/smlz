@@ -8,7 +8,7 @@
 /* The cache name carries the version, and tools/check_release.py fails when
    it drifts from VERSION. A cache name that never changes pins the app at
    whatever it cached first, because this worker serves cache-first. */
-const CACHE = "smlz-1.32.0";
+const CACHE = "smlz-1.33.0";
 const SHELL = [
   "./",
   "index.html",

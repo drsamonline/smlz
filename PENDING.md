@@ -4,7 +4,7 @@
 |---|---|
 | Repository | https://github.com/drsamonline/smlz |
 | This page, rendered | https://drsamonline.github.io/smlz/pending.html |
-| Version | 1.32.0 |
+| Version | 1.33.0 |
 | Owner | Dr Sohil Momin — sohilmomin2000@gmail.com |
 | Updated | 2026-11-29 |
 | Rule | A row is only in **Shipped** with a command or a commit behind it. Everything else is a claim, and claims live in the other sections. |
@@ -161,6 +161,8 @@
 | S144 | Each suite records its count in `docs/counts.json`; a run fails when the file disagrees, and `check_status.py` fails when `docs/STATUS.md` disagrees with the file | `node test-node.js` → "counts: docs/counts.json says test-node = 48, this run has 49"; `check_status.py` → "STATUS.md says Engine = 46, docs/counts.json says 48" |
 | S145 | A test that the three languages carry the same keys, that none is empty, and that every `data-i18n` in every page names a real string | `test-node.js` "every language says the same things"; fails when a Gujarati string is removed or a page key is misspelt |
 | S146 | `index.html` asked for `data-i18n="DEFLATE wrapper"`, a key that did not exist — the label stayed English in Hindi and Gujarati | the key added in all three languages (`डीफ्लेट रैपर`, `ડીફ્લેટ રેપર`) |
+| S147 | The coverage floor is per file and now covers `lib.js` as well as `archive.js`: 88% lines, 90% functions, 65% branches each | `npx c8 --per-file --check-coverage …` → archive 90.2 / 94.3 / 84.0, lib 100 / 100 / 67.6 |
+| S148 | Two `lib.js` cases added while raising its branch coverage: sort ties in both size orders, and a sample of a zero-length file | `test-node.js` "the entry list filters and sorts as asked" |
 
 ## 2. Blocked on the owner
 

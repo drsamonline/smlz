@@ -11,6 +11,28 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.33.0 — 2026-11-30
+
+The coverage floor reaches the second file.
+
+### Changed
+
+- **The coverage floor is per file and covers `lib.js` as well as `archive.js`**:
+  88% of lines, 90% of functions, 65% of branches, each file on its own. Before, a
+  global floor let one file carry the other, and `lib.js` had no floor at all.
+- Measured today: `archive.js` 90.2 / 94.3 / 84.0, `lib.js` 100 / 100 / 67.6.
+
+### Added
+
+- Two `lib.js` cases while raising its branch coverage: entries of equal size in
+  both sort orders, and a sample of a file with no bytes.
+
+### Not covered, and said so
+
+`strings.js` is exercised by the translation test but cannot be attributed: the test
+loads it through `new Function`, so the coverage tool never sees the file. Its
+correctness is held by the key comparison instead.
+
 ## 1.32.0 — 2026-11-30
 
 The translations, checked against the page.

@@ -579,6 +579,15 @@ function textOf(bytes) {
     assert.deepStrictEqual(LIB.visible(entries, "", "size").map(e => e.path), ["a/deep.csv", "a/deep.txt", "b.txt"]);
     assert.deepStrictEqual(LIB.visible(entries, "DEEP", "size-asc").map(e => e.path), ["a/deep.txt", "a/deep.csv"]);
     assert.deepStrictEqual(LIB.visible(entries, "nothing", "name"), []);
+
+    /* Ties: two entries the same size, in both size orders and by name. */
+    const tied = [{ path: "b.txt", size: 5 }, { path: "a.txt", size: 5 }, { path: "c.txt", size: 5 }];
+    assert.strictEqual(LIB.visible(tied, "", "size").length, 3);
+    assert.strictEqual(LIB.visible(tied, "", "size-asc").length, 3);
+    assert.deepStrictEqual(LIB.visible(tied, "", "name").map(e => e.path), ["a.txt", "b.txt", "c.txt"]);
+
+    /* A sample of a file with no size at all. */
+    assert.deepStrictEqual(LIB.sampleOffsets(0), [[0, 0]]);
   });
 
   await test("a sample comes from the head, middle and tail of a large file", () => {

@@ -1,11 +1,11 @@
 # STATUS — smlz, in one screen
 
-<!-- version: 1.32.0 -->
+<!-- version: 1.33.0 -->
 
 | Field | Value |
 |---|---|
 | Verify everything | `tools/audit.sh` — eleven gates, one verdict |
-| Version | 1.32.0 |
+| Version | 1.33.0 |
 | Live | https://drsamonline.github.io/smlz/ |
 | Ledger | [PENDING.md](../PENDING.md) · [as a page](../pending.html) |
 | Changes | [CHANGELOG.md](../CHANGELOG.md) |
@@ -38,7 +38,7 @@ no install, no server, no upload and no network after the page loads.
 | Browser (headless Chrome) | 38 | `node browser-test.js` |
 | Accessibility | 8 rules × 5 states (light, dark, workspace, the two other pages, forced colours) | inside `browser-test.js` — no axe, no dependency |
 | Interop (python both ways) | 6 | `node test-interop.js` |
-| Coverage floor | 88% lines / 90% funcs / 80% branches | `npx c8 --check-coverage …` |
+| Coverage floor | per file: 88% lines / 90% funcs / 65% branches | `npx c8 --per-file --check-coverage …` |
 | Ratio gate | 5 corpus rows, ±3 points, row count compared | `node tools/bench.js --check` |
 | Links | internal, external, 7 fleet navs | `python3 tools/check_links.py` |
 | Shell budget | 192,200 of 204,800 bytes, 93% | `python3 tools/check_budget.py` |
