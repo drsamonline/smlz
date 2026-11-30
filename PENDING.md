@@ -4,7 +4,7 @@
 |---|---|
 | Repository | https://github.com/drsamonline/smlz |
 | This page, rendered | https://drsamonline.github.io/smlz/pending.html |
-| Version | 1.27.0 |
+| Version | 1.27.1 |
 | Owner | Dr Sohil Momin — sohilmomin2000@gmail.com |
 | Updated | 2026-11-29 |
 | Rule | A row is only in **Shipped** with a command or a commit behind it. Everything else is a claim, and claims live in the other sections. |
@@ -150,6 +150,7 @@
 | S133 | `README.md` is checked too — file names, commands, and no test counts in prose | `python3 tools/check_docs.py` → 61 claims; fails when a count is written back into the README |
 | S134 | The README's counts were stale — it said 46 engine checks and 8 browser checks against 48 and 38 | counts removed; the badge is derived and `docs/STATUS.md` carries the rest |
 | S135 | The convention is written down: a path in backticks is a claim, an example of a path that must not exist goes in plain quotes | `tools/docrefs.py` docstring; the README's traversal example follows it |
+| S136 | `pending.html` was committed stale in 1.27.0 — I staged the tree before regenerating the page — and CI caught it on the first run | rebuilt and committed in 1.27.1; `build_pending.py --check` passes in CI |
 
 ## 2. Blocked on the owner
 

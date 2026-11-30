@@ -11,6 +11,23 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.27.1 — 2026-11-30
+
+The gate caught my own slip, within the hour.
+
+### Fixed
+
+- **1.27.0 shipped a stale `pending.html`.** I staged the tree and then regenerated
+  the page, so the commit carried the previous version. CI's
+  `build_pending.py --check` failed on the first run. The page is rebuilt and
+  committed here.
+
+### Worth saying
+
+The order matters: regenerate, then stage. Three gates exist for exactly this
+class of mistake — the page check, the ledger check and the status check — and one
+of them worked.
+
 ## 1.27.0 — 2026-11-30
 
 The README, checked like the rest — and the numbers it was getting wrong.
