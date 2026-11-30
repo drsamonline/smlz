@@ -26,7 +26,7 @@ sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent))
 import docrefs  # noqa: E402
 
 ROOT = docrefs.ROOT
-DOCS = ["PROJECT_OVERVIEW.md", "AGENT_PROMPT.md"]
+DOCS = ["PROJECT_OVERVIEW.md", "AGENT_PROMPT.md", "README.md"]
 NAV = re.compile(r"<!--\s*fleet-nav:start\s*-->(.*?)<!--\s*fleet-nav:end\s*-->", re.S)
 NAV_LINK = re.compile(r'href\s*=\s*"https://drsamonline\.github\.io/([^/"]+)/?"', re.I)
 
@@ -68,6 +68,17 @@ def main() -> int:
                 claims += 1
                 if not re.search(rf"\b{re.escape(member)}\b", text):
                     problems.append(f"{name}: does not mention {member}, which is in tools/fleet.txt")
+
+    # A count written into prose drifts the moment a test is added. The badge is
+    # derived from a run and docs/STATUS.md is checked; prose says neither.
+    count = re.compile(r"\b\d+ (?:checks|passed|properties|mutants)\b")
+    for name in DOCS:
+        path = ROOT / name
+        if not path.exists():
+            continue
+        for match in count.finditer(path.read_text(encoding="utf-8")):
+            claims += 1
+            problems.append(f"{name}: states a count (\"{match.group(0)}\") — counts live in the badge and docs/STATUS.md")
 
     page = (ROOT / "index.html").read_text(encoding="utf-8")
     block = NAV.search(page)

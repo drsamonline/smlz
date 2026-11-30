@@ -11,6 +11,31 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.27.0 — 2026-11-30
+
+The README, checked like the rest — and the numbers it was getting wrong.
+
+### Fixed
+
+- **The README said "46 checks" for the engine and "8 checks" for the browser.**
+  The real counts are 48 and 38: the numbers had drifted for twenty releases,
+  because nothing read them.
+
+### Added
+
+- **`README.md` is now checked** by `tools/check_docs.py`: every file it names must
+  exist, every command must name a real script, and it may not state a test count
+  at all — a number written into prose drifts the moment a test is added. The badge
+  is derived from a run; `docs/STATUS.md` carries the rest.
+- **The convention, written down**: a path in backticks is a claim and must exist;
+  an example of a path that *must not* exist goes in plain quotes. The README's
+  traversal example follows it.
+
+### Found in the checker
+
+`COMMAND` matched across a fenced code block, reading four lines of the README as
+one command. It is anchored to a single line now.
+
 ## 1.26.0 — 2026-11-30
 
 The prose documents, checked like the rest.

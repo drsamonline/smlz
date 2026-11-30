@@ -1,5 +1,9 @@
 """Shared resolution for the document checkers.
 
+The convention these checkers enforce: **a path in backticks is a claim** and
+must exist; an example of a path that must not exist goes in plain quotes.
+That is why the README writes an illustrative "../.." path without backticks.
+
 Two checkers read prose and resolve what it names: the ledger's Evidence column,
 and the overview and agent notes. This is the part they have in common, so a rule
 about what counts as a claim is written once.
@@ -15,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-COMMAND = re.compile(r"`((?:node|python3|npx|bash)\s+[^`]+)`")
+COMMAND = re.compile(r"`((?:node|python3|npx|bash)\s+[^`\n]+)`")   # inline, not across a fenced block
 BACKTICK = re.compile(r"`([^`]+)`")
 QUOTED = re.compile(r'"([^"]{8,80})"')
 

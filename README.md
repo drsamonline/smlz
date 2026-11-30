@@ -101,7 +101,7 @@ achieves on a generated corpus, written by `node tools/bench.js`.
 - **Every entry is checked.** The CRC-32 in each ZIP entry is verified as it comes
   out, and a mismatch is an error, not a warning. A SHA-256 manifest of what was
   unpacked can be downloaded, or travels inside the unpacked ZIP.
-- **Unpacked paths are contained.** `../../etc/passwd` becomes `etc/passwd`; a
+- **Unpacked paths are contained.** An entry named "../../etc/passwd" arrives as "etc/passwd"; a
   Windows drive prefix is stripped; duplicate names are numbered rather than
   overwritten.
 - **No dependencies.** ZIP, TAR, GZIP and the digest all run on the platform's own
@@ -165,12 +165,19 @@ tools/audit.sh --fast    # skip the two slowest
 Or one at a time:
 
 ```bash
-node test-node.js        # 46 checks, no dependencies
-node browser-test.js     # 8 checks, needs puppeteer-core and a Chromium
+node test-node.js        # the engine, no dependencies
+node test-roundtrip.js   # every writer against its reader
+node test-fuzz.js        # every reader against damaged input
+node test-interop.js     # the engine against python, both ways
+node browser-test.js     # the real page, needs puppeteer-core and a Chromium
 ```
 
 `browser-test.js` also audits accessibility: eight rules, in both themes and with
 a workspace open.
+
+The counts live in the badge above and in [docs/STATUS.md](docs/STATUS.md), because a
+number written into prose is a number that drifts. `tools/check_docs.py` fails
+the build if one is written here.
 
 `test-node.js` covers the parts that can silently corrupt a file: byte-for-byte
 round trips, a ZIP written by Python's `zipfile` (so the reader is not just
