@@ -11,6 +11,24 @@ Every release, what it changed, and what it cost. Newest first.
   carries a token, a superseded one returns early, and the timer only resets the
   button label. Three consecutive runs are clean.
 
+## 1.30.0 — 2026-11-30
+
+The security policy against the code that has to keep it.
+
+### Added
+
+- **`SECURITY.md` is checked**, not just read: its three size ceilings must be the
+  constants `app.js` enforces (100 MB per file, 300 MB per selection, 250 MB
+  unpacked), and the two defences it names — path containment and the CRC check —
+  must have a test behind them. A policy that describes defences nobody tests is a
+  wish.
+
+### Found
+
+The policy was right, which is the point of checking: the ceilings matched the code
+on the first run, and both defences had a test. The gate is there for the day
+somebody raises a limit in a hurry and forgets the paragraph that promised it.
+
 ## 1.29.1 — 2026-11-30
 
 The same mistake twice in two turns, and the same gate catching it.

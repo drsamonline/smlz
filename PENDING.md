@@ -4,7 +4,7 @@
 |---|---|
 | Repository | https://github.com/drsamonline/smlz |
 | This page, rendered | https://drsamonline.github.io/smlz/pending.html |
-| Version | 1.29.1 |
+| Version | 1.30.0 |
 | Owner | Dr Sohil Momin — sohilmomin2000@gmail.com |
 | Updated | 2026-11-29 |
 | Rule | A row is only in **Shipped** with a command or a commit behind it. Everything else is a claim, and claims live in the other sections. |
@@ -156,6 +156,7 @@
 | S139 | `tools/check_privacy.py` — the policy against the code: no network primitive outside the service worker, no absolute URLs, no cookies, no sessionStorage, no IndexedDB, and every storage key the code uses named in the policy | `python3 tools/check_privacy.py` → "the code keeps the policy it publishes"; fails on a planted `fetch` and a planted cookie |
 | S140 | `PRIVACY.md` said "one preference: the theme" while the code stored three — the policy now names all three keys and what each holds | the three keys, with a table and how to clear them |
 | S141 | 1.29.0 was committed without the page-scoping fix — I patched the checker after staging, again — and CI caught it on the first run | fixed in 1.29.1; the committed file is checked with `git show HEAD:` before the push |
+| S142 | The security policy is checked against the code: its three size ceilings must equal the `MAX_*` constants, and the two defences it names must have a test behind them | `python3 tools/check_privacy.py` → "size ceilings: MAX_FILE=100 MB MAX_OUTPUT=250 MB MAX_TOTAL=300 MB"; fails when a limit is raised in code or a defence is dropped from the policy |
 
 ## 2. Blocked on the owner
 

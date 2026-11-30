@@ -1,11 +1,11 @@
 # STATUS — smlz, in one screen
 
-<!-- version: 1.29.1 -->
+<!-- version: 1.30.0 -->
 
 | Field | Value |
 |---|---|
 | Verify everything | `tools/audit.sh` — eleven gates, one verdict |
-| Version | 1.29.1 |
+| Version | 1.30.0 |
 | Live | https://drsamonline.github.io/smlz/ |
 | Ledger | [PENDING.md](../PENDING.md) · [as a page](../pending.html) |
 | Changes | [CHANGELOG.md](../CHANGELOG.md) |
@@ -43,7 +43,7 @@ no install, no server, no upload and no network after the page loads.
 | Links | internal, external, 7 fleet navs | `python3 tools/check_links.py` |
 | Shell budget | 192,200 of 204,800 bytes, 93% | `python3 tools/check_budget.py` |
 | Licence | 5 files agree | `python3 tools/check_licence.py` |
-| Privacy | policy against code: no network, no cookies, three named keys | `python3 tools/check_privacy.py` |
+| Privacy and security | policy against code: no network, no cookies, three named keys, ceilings and defences | `python3 tools/check_privacy.py` |
 | Ledger | every claim resolves | `python3 tools/check_ledger.py` |
 | Changelog | 32 sections, 18 tags, newest first | `python3 tools/check_changelog.py` |
 | Documents | README, overview, agent notes, FINDINGS and fleet nav agree with `tools/fleet.txt`; no counts in prose | `python3 tools/check_docs.py` |

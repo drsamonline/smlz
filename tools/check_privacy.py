@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The privacy policy against the code that has to keep it.
+"""The policies against the code that has to keep them.
 
     python3 tools/check_privacy.py
 
@@ -13,8 +13,10 @@ is a claim about code, so this reads the code:
   * localStorage only for the keys the policy names, and every key the code uses
     must be named in the policy
 
-`SECURITY.md` has to say where to report a vulnerability. It is checked too, because
-a policy that does not say where to send a report is a policy nobody can use.
+`SECURITY.md` is checked for the same reason: it must say where to report a
+vulnerability, its size ceilings must be the ones `app.js` enforces, and the two
+defences it names — path containment and the CRC check — must have a test behind
+them. A policy that describes defences nobody tests is a wish.
 
 Stdlib only, no network.
 """
@@ -96,7 +98,42 @@ def main() -> int:
     if "Supported versions" not in security:
         problems.append("SECURITY.md has no supported-versions section")
 
+    # The size ceilings the policy states must be the ones the code enforces.
+    app_text = (ROOT / "app.js").read_text(encoding="utf-8")
+    limits = dict(re.findall(r"var\s+(MAX_[A-Z]+)\s*=\s*(\d+)\s*\*\s*1024\s*\*\s*1024", app_text))
+    stated = re.findall(r"(\d+)\s*MB", security)
+    if not limits:
+        problems.append("app.js states no size limits, but SECURITY.md promises three")
+    if stated:
+        expected = {
+            "MAX_FILE": limits.get("MAX_FILE"),
+            "MAX_TOTAL": limits.get("MAX_TOTAL"),
+            "MAX_OUTPUT": limits.get("MAX_OUTPUT")
+        }
+        missing = [name for name, value in expected.items() if value is None]
+        if missing:
+            problems.append(f"app.js is missing {', '.join(missing)}")
+        else:
+            promised = sorted(int(value) for value in stated[:3])
+            enforced = sorted(int(value) for value in expected.values())
+            if promised != enforced:
+                problems.append(
+                    f"SECURITY.md promises {promised} MB, app.js enforces {enforced} MB")
+    else:
+        problems.append("SECURITY.md no longer states the size ceilings")
+
+    # The two defences the policy names must have a test behind them.
+    tests = "\n".join((ROOT / name).read_text(encoding="utf-8")
+                      for name in ("browser-test.js", "test-node.js", "test-fuzz.js")
+                      if (ROOT / name).exists())
+    for phrase, needle in (("path containment", "traversal"), ("CRC", "CRC check")):
+        if phrase.lower() not in security.lower():
+            problems.append(f"SECURITY.md no longer claims {phrase}")
+        elif needle not in tests:
+            problems.append(f"SECURITY.md claims {phrase}, and no test names it ({needle!r})")
+
     print(f"{len(SCRIPTS)} scripts, {len(PAGES)} pages, {len(keys)} storage key(s): {', '.join(sorted(keys)) or 'none'}")
+    print(f"size ceilings: {' '.join(sorted(f'{k}={v} MB' for k, v in limits.items())) or 'none stated'}")
     for problem in problems:
         print("  FAIL " + problem)
     if problems:

@@ -4,3 +4,5 @@ testfiles/
 *.crdownload
 .DS_Store
 .perf/
+__pycache__/
+*.pyc
