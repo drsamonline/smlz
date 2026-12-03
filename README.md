@@ -1,5 +1,11 @@
 # smlz
 
+<!-- visual:start -->
+<p align="center">
+  <img src="assets/readme/card.svg" alt="smlz — Pack, compress and unpack files in the browser. No upload, no account, no CDN." width="100%">
+</p>
+<!-- visual:end -->
+
 **Pack, compress and unpack files in the browser. No upload, no account, no CDN.**
 
 <p>
