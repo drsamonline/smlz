@@ -231,3 +231,10 @@ Full attribution: [NOTICE](NOTICE).
 
 PolyForm Noncommercial 1.0.0 — see [LICENSE](LICENSE). `vendor/export-kit.js` is
 under the same licence, by the same author.
+
+## Tests
+
+```
+node test-node.js
+50 passed, 0 failed
+```
