@@ -32,6 +32,9 @@ jobs:
         run: node test-node.js
       - name: Every writer against its reader
         run: node test-roundtrip.js
+
+      - name: The offline shell caches every file the page loads
+        run: node scripts/check-sw.mjs
       - name: Every reader against damaged input
         run: node test-fuzz.js
       - name: The engine keeps its coverage
