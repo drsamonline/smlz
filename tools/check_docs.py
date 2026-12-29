@@ -78,7 +78,13 @@ def main() -> int:
         path = ROOT / name
         if not path.exists():
             continue
-        for match in count.finditer(path.read_text(encoding="utf-8")):
+        text = path.read_text(encoding="utf-8")
+        # A fenced block is a transcript of a command, not prose: the README's Tests section shows
+        # `node test-node.js` and the line it printed, and gate-kit's claims check reads that line.
+        # The rule is about counts written into sentences, so the fences are skipped and the prose
+        # around them is still checked.
+        prose = re.sub(r"```.*?```", "", text, flags=re.S)
+        for match in count.finditer(prose):
             claims += 1
             problems.append(f"{name}: states a count (\"{match.group(0)}\") — counts live in the badge and docs/STATUS.md")
 

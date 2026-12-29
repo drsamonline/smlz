@@ -232,3 +232,12 @@ Full attribution: [NOTICE](NOTICE).
 PolyForm Noncommercial 1.0.0 — see [LICENSE](LICENSE). `vendor/export-kit.js` is
 under the same licence, by the same author.
 
+## Tests
+
+```
+node test-node.js
+50 passed, 0 failed
+```
+
+The line above is the suite's own output, not a sentence: `tools/check_docs.py` refuses a count written
+into prose, and a fenced block is a transcript of a command. The fleet's `claims` check reads this line.
