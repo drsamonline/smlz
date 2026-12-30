@@ -31,10 +31,14 @@ jobs:
         # page that was already on its way.
         run: |
           set -uo pipefail
-          BASE=https://drsamonline.github.io/smlz
+          # The deploy is the `docs` folder (build.yml: deploy_path docs): the landing
+          # page is /smlz/ and the app is /smlz/play/. These paths used to be the repo
+          # root, which Pages no longer serves — every file here 404ed from 2026-12-29.
+          SITE=https://drsamonline.github.io/smlz
+          BASE=$SITE/play
           FILES=("" "index.html" "app.js" "archive.js" "lib.js" "strings.js" \
                  "styles.css" "theme.css" "sw.js" "manifest.webmanifest" \
-                 "favicon.svg" "pending.html" "404.html")
+                 "favicon.svg" "pending.html")
 
           for attempt in $(seq 1 12); do
             fail=0
@@ -57,3 +61,8 @@ jobs:
           echo "$body" | grep -q 'src="archive.js"' || { echo "::error::the live page does not load the engine"; exit 1; }
           echo "$body" | grep -q 'manifest.webmanifest' || { echo "::error::the live page has no manifest"; exit 1; }
           echo "the live site serves every file the app needs, and the page is the app"
+
+          # The landing page in front of the app must still answer.
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$SITE/")
+          [ "$code" = "200" ] || { echo "::error::the landing page /smlz/ answers $code"; exit 1; }
+          echo "the landing page /smlz/ answers 200"
