@@ -19,10 +19,18 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
+# Only a `v<N>` tag is a version. The build pipeline publishes a rolling `app-latest`
+# release on every push to main, and publishing a release creates its tag — so plain
+# `git describe --tags --abbrev=0` answered `app-latest` and the gate compared VERSION
+# against a name that has no version in it. Red from 2026-12-29T14:36Z (run 52542933877).
+VERSION_TAG = "v[0-9]*"
 
-def git(*args: str) -> str | None:
+
+def git(*args: str, cwd: Path | None = None) -> str | None:
     try:
-        out = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, timeout=20)
+        out = subprocess.run(
+            ["git", *args], cwd=cwd or ROOT, capture_output=True, text=True, timeout=20
+        )
     except (OSError, subprocess.SubprocessError):
         return None
     if out.returncode != 0:
@@ -30,9 +38,52 @@ def git(*args: str) -> str | None:
     return out.stdout.strip()
 
 
+def latest_version_tag(cwd: Path | None = None) -> str | None:
+    """The newest version tag reachable from HEAD, ignoring the rolling `app-latest`."""
+    return git("describe", "--tags", "--abbrev=0", "--match", VERSION_TAG, cwd=cwd)
+
+
+def selftest() -> int:
+    """A rolling `app-latest` tag on HEAD must not hide the version tag under it."""
+    import tempfile
+
+    def repo(tags: list[str]) -> Path:
+        d = Path(tempfile.mkdtemp(prefix="check-release-"))
+        git("init", "-q", ".", cwd=d)
+        git("config", "user.email", "selftest@example.invalid", cwd=d)
+        git("config", "user.name", "selftest", cwd=d)
+        (d / "f").write_text("1", encoding="utf-8")
+        git("add", "f", cwd=d)
+        git("commit", "-qm", "one", cwd=d)
+        for name in tags:
+            git("tag", name, cwd=d)
+        return d
+
+    plain = repo(["v1.34.4"])
+    assert latest_version_tag(plain) == "v1.34.4", latest_version_tag(plain)
+    assert git("describe", "--tags", "--abbrev=0", cwd=plain) == "v1.34.4"
+
+    # The rolling release tag sits on the newest commit: describe alone answers it.
+    rolled = repo(["v1.34.4"])
+    (rolled / "f").write_text("2", encoding="utf-8")
+    git("commit", "-qam", "two", cwd=rolled)
+    git("tag", "app-latest", cwd=rolled)
+    assert git("describe", "--tags", "--abbrev=0", cwd=rolled) == "app-latest"
+    assert latest_version_tag(rolled) == "v1.34.4", latest_version_tag(rolled)
+
+    # No version tag at all is still None — the caller skips rather than guesses.
+    empty = repo([])
+    assert latest_version_tag(empty) is None
+    print("latest_version_tag: ok (a rolling app-latest tag does not hide the version)")
+    return 0
+
+
 def main() -> int:
+    if "--selftest" in sys.argv[1:]:
+        return selftest()
+
     version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
-    tag = git("describe", "--tags", "--abbrev=0")
+    tag = latest_version_tag()
 
     if not tag:
         print("no tags in this checkout — skipping (CI needs fetch-depth: 0 to check this)")
