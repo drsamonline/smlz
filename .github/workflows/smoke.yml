@@ -32,9 +32,17 @@ jobs:
         run: |
           set -uo pipefail
           BASE=https://drsamonline.github.io/smlz
-          FILES=("" "index.html" "app.js" "archive.js" "lib.js" "strings.js" \
-                 "styles.css" "theme.css" "sw.js" "manifest.webmanifest" \
-                 "favicon.svg" "pending.html" "404.html")
+          # THE SITE IS docs/, AND THE APP IS docs/play/ — not the repository root.
+          # This list was written when the app sat at the site root; the deploy moved
+          # on 2026-12-19 (a5f2ade, deploy_path: docs), so from 2026-12-29 the check
+          # asked the root for app.js, archive.js and the rest and got 404 for all
+          # twelve while the site was serving the landing page and the app at /play/.
+          # `404.html` is gone from the list: a custom 404 page answers 404 by
+          # design, so "200" was never a true statement about it.
+          FILES=("" "play/" "play/index.html" "play/app.js" "play/archive.js" \
+                 "play/lib.js" "play/strings.js" "play/styles.css" "play/theme.css" \
+                 "play/sw.js" "play/manifest.webmanifest" "play/favicon.svg" \
+                 "play/pending.html" "play/vendor/export-kit.js")
 
           for attempt in $(seq 1 12); do
             fail=0
@@ -51,9 +59,13 @@ jobs:
           done
           [ "$fail" = "0" ] || { echo "::error::the live site is missing something the app needs"; exit 1; }
 
-          # The page must still be the app, not a placeholder or an error page.
+          # The root must still be the landing page, and it must still link to the app.
           body=$(curl -s --max-time 20 "$BASE/")
-          echo "$body" | grep -q '<title>SMLZ' || { echo "::error::the live page has no SMLZ title"; exit 1; }
-          echo "$body" | grep -q 'src="archive.js"' || { echo "::error::the live page does not load the engine"; exit 1; }
-          echo "$body" | grep -q 'manifest.webmanifest' || { echo "::error::the live page has no manifest"; exit 1; }
-          echo "the live site serves every file the app needs, and the page is the app"
+          echo "$body" | grep -q 'play/' || { echo "::error::the live landing page does not link to the app at play/"; exit 1; }
+
+          # The app page must still be the app, not a placeholder or an error page.
+          app=$(curl -s --max-time 20 "$BASE/play/")
+          echo "$app" | grep -q '<title>SMLZ' || { echo "::error::the live app page has no SMLZ title"; exit 1; }
+          echo "$app" | grep -q 'src="archive.js"' || { echo "::error::the live app page does not load the engine"; exit 1; }
+          echo "$app" | grep -q 'manifest.webmanifest' || { echo "::error::the live app page has no manifest"; exit 1; }
+          echo "the live site serves the landing page at /, the app at /play/, and every file the app needs"
