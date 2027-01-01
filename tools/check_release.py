@@ -7,6 +7,11 @@ A `VERSION` file that no tag points at is a release nobody can fetch; a tag that
 disagrees with `VERSION` is a release whose notes describe something else. This
 compares them, and says so plainly when it cannot tell (no tags fetched).
 
+Only version tags count — `vX.Y.Z`, the same list `check_changelog.py` reads. The
+repository also carries a moving `app-latest` tag (the "Latest build" release), and
+`git describe --tags` answers that one the moment it is the newest tag on the
+commit, which fails this check for a reason that is not about VERSION at all.
+
 Stdlib only.
 """
 
@@ -30,9 +35,24 @@ def git(*args: str) -> str | None:
     return out.stdout.strip()
 
 
+def version_tags() -> list[str]:
+    """Every `vX.Y.Z` tag, newest first — the release list, not every tag.
+
+    `git describe --tags` answers the newest tag of any name, so the moving
+    `app-latest` build tag hides the version that was actually released. The
+    version sort is git's own (`v:refname`), so v1.34.10 sorts above v1.34.9.
+    """
+
+    out = git("tag", "--list", "v*", "--sort=-v:refname")
+    if not out:
+        return []
+    return [line.strip() for line in out.splitlines() if line.strip()]
+
+
 def main() -> int:
     version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
-    tag = git("describe", "--tags", "--abbrev=0")
+    tags = version_tags()
+    tag = tags[0] if tags else None
 
     if not tag:
         print("no tags in this checkout — skipping (CI needs fetch-depth: 0 to check this)")
